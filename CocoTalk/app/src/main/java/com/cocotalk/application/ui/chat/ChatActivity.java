@@ -33,6 +33,8 @@ import com.cocotalk.application.utils.TimeUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Collections;
+import com.zegocloud.uikit.service.defines.ZegoUIKitUser;
 
 /** Màn hình Chat (1-1 và nhóm) – theo mockup Figma "02 – Chat". */
 public class ChatActivity extends AppCompatActivity {
@@ -96,6 +98,7 @@ public class ChatActivity extends AppCompatActivity {
         String avatarUrl = getIntent().getStringExtra(EXTRA_AVATAR_URL);
 
         setupHeader(title, avatarUrl);
+        setupZegoCallButtons(otherUid, title, type);
         setupMessageList(myUid);
         setupInputBar();
 
@@ -142,7 +145,7 @@ public class ChatActivity extends AppCompatActivity {
     // ===================== ĐANG NHẬP =====================
     private final Runnable typingRecheck = this::updateTypingIndicator;
 
-    /** Hiện / ẩn bong bóng 3 chấm khi người kia đang nhập; tự kiểm tra lại để ẩn khi hết hạn. */
+    /** Hiện/ẩn bong bóng 3 chấm khi người kia đang nhập; tự kiểm tra lại để ẩn khi hết hạn. */
     private void updateTypingIndicator() {
         if (viewModel == null || adapter == null) return;
         binding.rvMessages.removeCallbacks(typingRecheck);
@@ -169,16 +172,42 @@ public class ChatActivity extends AppCompatActivity {
         binding.btnBack.setOnClickListener(v -> finish());
         binding.tvTitle.setText(name != null ? name : getString(R.string.unknown_user));
         AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, name, avatarUrl);
-
-        // Chỗ dành cho nút gọi ZegoCloud (Người 3 – tuần 4).
-        // Người 3 có thể thay 2 ImageButton này bằng ZegoSendCallInvitationButton
-        // đặt trong callVoiceContainer / callVideoContainer của activity_chat.xml.
-        binding.btnVoiceCall.setOnClickListener(v -> onCallClicked(Constants.CALL_TYPE_VOICE));
-        binding.btnVideoCall.setOnClickListener(v -> onCallClicked(Constants.CALL_TYPE_VIDEO));
     }
 
-    private void onCallClicked(@NonNull String callType) {
-        Toast.makeText(this, R.string.msg_call_coming_soon, Toast.LENGTH_SHORT).show();
+    // ===================== ZEGO CLOUD CALL =====================
+    private void setupZegoCallButtons(
+            String otherUid,
+            String otherName,
+            String type) {
+
+        // Chỉ hỗ trợ cuộc gọi cá nhân 1-1
+        if (!Constants.CONVERSATION_TYPE_DIRECT.equals(type)
+                || otherUid == null
+                || otherUid.trim().isEmpty()) {
+
+            binding.callVoiceContainer.setVisibility(View.GONE);
+            binding.callVideoContainer.setVisibility(View.GONE);
+            return;
+        }
+
+        String displayName =
+                otherName == null || otherName.trim().isEmpty()
+                        ? otherUid
+                        : otherName;
+
+        // Sử dụng Firebase UID làm Zego userID
+        List<ZegoUIKitUser> invitees =
+                Collections.singletonList(
+                        new ZegoUIKitUser(otherUid, displayName)
+                );
+
+        // Gọi thoại
+        binding.btnVoiceCall.setIsVideoCall(false);
+        binding.btnVoiceCall.setInvitees(invitees);
+
+        // Gọi video
+        binding.btnVideoCall.setIsVideoCall(true);
+        binding.btnVideoCall.setInvitees(invitees);
     }
 
     private void showOtherUser(@Nullable User user) {

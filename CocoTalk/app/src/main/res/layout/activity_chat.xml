@@ -94,7 +94,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp">
 
-            <ImageButton
+            <com.zegocloud.uikit.prebuilt.call.invite.widget.ZegoSendCallInvitationButton
                 android:id="@+id/btnVoiceCall"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -102,6 +102,7 @@
                 android:contentDescription="@string/cd_voice_call"
                 android:src="@drawable/ic_call"
                 app:tint="?attr/colorOnSurfaceVariant" />
+
         </FrameLayout>
 
         <FrameLayout
@@ -109,7 +110,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp">
 
-            <ImageButton
+            <com.zegocloud.uikit.prebuilt.call.invite.widget.ZegoSendCallInvitationButton
                 android:id="@+id/btnVideoCall"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -117,6 +118,7 @@
                 android:contentDescription="@string/cd_video_call"
                 android:src="@drawable/ic_videocam"
                 app:tint="?attr/colorOnSurfaceVariant" />
+
         </FrameLayout>
     </LinearLayout>
 

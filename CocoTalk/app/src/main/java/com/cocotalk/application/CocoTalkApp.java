@@ -22,6 +22,7 @@ public class CocoTalkApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         FirebaseApp.initializeApp(this);
         registerActivityLifecycleCallbacks(new PresenceTracker());
     }
@@ -63,5 +64,11 @@ public class CocoTalkApp extends Application {
         if (user != null) {
             new UserRepo().updateOnlineStatus(user.getUid(), online);
         }
+    }
+
+    private static CocoTalkApp instance;
+
+    public static CocoTalkApp getInstance() {
+        return instance;
     }
 }

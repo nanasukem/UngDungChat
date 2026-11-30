@@ -1,27 +1,51 @@
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)
 }
 
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use {
+        localProperties.load(it)
+    }
+}
+
+val zegoAppSign = localProperties.getProperty("ZEGO_APP_SIGN", "")
+
 android {
     namespace = "com.cocotalk.application"
     compileSdk = 36
 
+    buildFeatures {
+        viewBinding = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/MANIFEST.MF"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.cocotalk.application"
-        minSdk = 25
+        minSdk = 26
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("long", "ZEGO_APP_ID", "1811698133")
+        buildConfigField("String", "ZEGO_APP_SIGN", "\"$zegoAppSign\"")
     }
 
-    buildFeatures {
-        viewBinding = true
-    }
+
 
     buildTypes {
         release {
@@ -69,4 +93,8 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
+
+    //SDK
+    implementation("im.zego:zego_uikit_prebuilt_call_android:+")
+
 }

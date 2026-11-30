@@ -4,16 +4,23 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DIALOG" />
+        <DropdownSelection timestamp="2026-11-30T14:47:27.263661700Z">
+          <Target type="DEFAULT_BOOT">
+            <handle>
+              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\CAO BAO NGOC\.android\avd\Medium_Phone.avd" />
+            </handle>
+          </Target>
+        </DropdownSelection>
         <DialogSelection>
           <targets>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\minht\.android\avd\Medium_Phone_2.avd" />
+                <DeviceId pluginId="PhysicalDevice" identifier="serial=R7AWA0B8TRE" />
               </handle>
             </Target>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\minht\.android\avd\Medium_Phone_2_2.avd" />
+                <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\CAO BAO NGOC\.android\avd\Medium_Phone.avd" />
               </handle>
             </Target>
           </targets>

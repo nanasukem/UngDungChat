@@ -18,6 +18,7 @@ import com.cocotalk.application.databinding.FragmentProfileBinding;
 import com.cocotalk.application.ui.auth.LoginActivity;
 import com.cocotalk.application.utils.PhoneUtils;
 import com.google.firebase.auth.FirebaseUser;
+import com.cocotalk.application.ZegoCallManager;
 
 public class ProfileFragment extends Fragment {
     private FragmentProfileBinding binding;
@@ -96,6 +97,11 @@ public class ProfileFragment extends Fragment {
         if (uid != null) {
             userRepo.updateOnlineStatus(uid, false);
         }
+
+        // Đăng xuất ZEGOCLOUD
+        ZegoCallManager.logout();
+
+        // Đăng xuất Firebase
         authRepo.signOut();
 
         if (getActivity() != null) {

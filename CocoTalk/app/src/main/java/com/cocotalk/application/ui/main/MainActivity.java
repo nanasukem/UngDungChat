@@ -10,6 +10,11 @@ import com.cocotalk.application.ui.contacts.ContactsFragment;
 import com.cocotalk.application.ui.conversations.ConversationsFragment;
 import com.cocotalk.application.ui.profile.ProfileFragment;
 import com.cocotalk.application.utils.LocaleHelper;
+import com.cocotalk.application.ZegoCallManager;
+import com.cocotalk.application.data.model.User;
+import com.cocotalk.application.data.repository.AuthRepo;
+import com.cocotalk.application.data.repository.UserRepo;
+import com.google.firebase.auth.FirebaseUser;
 
 public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
@@ -24,6 +29,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        initializeZegoCall();
 
         if (savedInstanceState == null) {
             loadFragment(new ConversationsFragment());
@@ -53,5 +59,44 @@ public class MainActivity extends AppCompatActivity {
                 .beginTransaction()
                 .replace(R.id.fragmentContainer, fragment)
                 .commit();
+    }
+
+    private void initializeZegoCall() {
+
+        FirebaseUser firebaseUser =
+                new AuthRepo().getCurrentUser();
+
+        if (firebaseUser == null) {
+            return;
+        }
+
+        String uid = firebaseUser.getUid();
+
+        new UserRepo().getUserByUid(uid, new UserRepo.UserCallback() {
+
+            @Override
+            public void onResult(User user) {
+
+                if (user == null || isFinishing() || isDestroyed()) {
+                    return;
+                }
+
+                String displayName = user.getDisplayName();
+
+                if (displayName == null || displayName.trim().isEmpty()) {
+                    displayName = uid;
+                }
+
+                ZegoCallManager.init(uid, displayName);
+            }
+
+            @Override
+            public void onError(String message) {
+                android.util.Log.e(
+                        "MainActivity",
+                        "Cannot load user for ZEGOCLOUD: " + message
+                );
+            }
+        });
     }
 }
