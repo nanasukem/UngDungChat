@@ -33,6 +33,10 @@ public class Constants {
     public static final String CALL_STATUS_ACCEPTED = "accepted";
     public static final String CALL_STATUS_ENDED = "ended";
     public static final String CALL_STATUS_MISSED = "missed";
+    public static final String CALL_STATUS_DECLINED = "declined";
+    public static final String CALL_STATUS_CANCELLED = "cancelled";
+    public static final String CALL_STATUS_FAILED = "failed";
+    public static final String CALL_STATUS_BUSY = "busy";
 
     // SharedPreferences
     public static final String PREF_NAME = "CocoTalkPrefs";

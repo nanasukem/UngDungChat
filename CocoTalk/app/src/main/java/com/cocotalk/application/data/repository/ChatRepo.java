@@ -168,6 +168,14 @@ public class ChatRepo {
         msg.put("type", message.getType() != null ? message.getType() : Constants.MSG_TYPE_TEXT);
         msg.put("text", message.getText() != null ? message.getText() : "");
         msg.put("attachments", attachmentsToMaps(message.getAttachments()));
+        if (Constants.MSG_TYPE_CALL.equals(message.getType())) {
+
+            msg.put("callType", message.getCallType());
+
+            msg.put("callStatus", message.getCallStatus());
+
+            msg.put("callDuration", message.getCallDuration());
+        }
         msg.put("seenBy", Collections.singletonList(myUid));
         msg.put("isRecalled", false);
         msg.put("isPinned", false);
@@ -340,10 +348,39 @@ public class ChatRepo {
             }
             case Constants.MSG_TYPE_AUDIO:
                 return context.getString(R.string.preview_audio);
-            case Constants.MSG_TYPE_CALL:
-                return Constants.CALL_TYPE_VIDEO.equals(m.getText())
+            case Constants.MSG_TYPE_CALL: {
+
+                String callType = m.getCallType() != null
+                        ? m.getCallType()
+                        : m.getText();
+
+                boolean isVideo =
+                        Constants.CALL_TYPE_VIDEO.equals(callType);
+
+                String preview = isVideo
                         ? context.getString(R.string.preview_call_video)
                         : context.getString(R.string.preview_call_voice);
+
+                String status = m.getCallStatus();
+
+                if (Constants.CALL_STATUS_MISSED.equals(status)) {
+
+                    return preview + " - Cuộc gọi nhỡ";
+
+                } else if (Constants.CALL_STATUS_DECLINED.equals(status)) {
+
+                    return preview + " - Đã từ chối";
+
+                } else if (Constants.CALL_STATUS_CANCELLED.equals(status)) {
+
+                    return preview + " - Đã hủy";
+                } else if (Constants.CALL_STATUS_BUSY.equals(status)) {
+
+                    return preview + " - Đang bận";
+                }
+
+                return preview;
+            }
             case Constants.MSG_TYPE_LOCATION:
                 return context.getString(R.string.preview_location);
             default:
@@ -394,6 +431,10 @@ public class ChatRepo {
         String type = doc.getString("type");
         m.setType(type != null ? type : Constants.MSG_TYPE_TEXT);
         m.setText(doc.getString("text"));
+        m.setCallType(doc.getString("callType"));
+        m.setCallStatus(doc.getString("callStatus"));
+        Long callDuration = doc.getLong("callDuration");
+        m.setCallDuration(callDuration != null ? callDuration : 0L);
         long created = toMillis(doc.get("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE));
         m.setCreatedAt(created > 0 ? created : System.currentTimeMillis());
         Boolean recalled = doc.getBoolean("isRecalled");

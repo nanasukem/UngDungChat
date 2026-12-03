@@ -16,6 +16,9 @@ public class Message {
     private long createdAt;
     // Chỉ dùng trên máy: true khi tin còn đang gửi lên server (chưa lưu lên Firestore)
     private boolean pending;
+    private String callType;
+    private String callStatus;
+    private long callDuration;
 
     public Message() {
         this.attachments = new ArrayList<>();
@@ -67,4 +70,27 @@ public class Message {
 
     public boolean isPending() { return pending; }
     public void setPending(boolean pending) { this.pending = pending; }
+    public String getCallType() {
+        return callType;
+    }
+
+    public void setCallType(String callType) {
+        this.callType = callType;
+    }
+
+    public String getCallStatus() {
+        return callStatus;
+    }
+
+    public void setCallStatus(String callStatus) {
+        this.callStatus = callStatus;
+    }
+
+    public long getCallDuration() {
+        return callDuration;
+    }
+
+    public void setCallDuration(long callDuration) {
+        this.callDuration = callDuration;
+    }
 }

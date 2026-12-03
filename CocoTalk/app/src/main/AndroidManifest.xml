@@ -67,6 +67,11 @@
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true" />
+
+        <activity
+            android:name=".ui.chat.MediaViewerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
     </application>
 
 </manifest>

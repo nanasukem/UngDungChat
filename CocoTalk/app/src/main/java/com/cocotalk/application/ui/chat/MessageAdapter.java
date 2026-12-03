@@ -13,6 +13,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
+import android.view.Window;
+import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -29,6 +35,11 @@ import com.cocotalk.application.databinding.ItemMessageTypingBinding;
 import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.TimeUtils;
+import com.bumptech.glide.Glide;
+import com.cocotalk.application.data.model.Attachment;
+import com.cocotalk.application.databinding.ItemMessageImageBinding;
+import com.cocotalk.application.databinding.ItemMessageMediaBinding;
+import com.cocotalk.application.utils.MediaFileUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -199,27 +210,77 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     @NonNull
     @Override
-    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-        switch (viewType) {
-            case VT_TYPING:
-                return new TypingHolder(ItemMessageTypingBinding.inflate(inflater, parent, false));
-            case VT_TEXT_SENT:
-                return new SentTextHolder(ItemMessageTextSentBinding.inflate(inflater, parent, false));
-            case VT_TEXT_RECEIVED:
-                return new ReceivedTextHolder(ItemMessageTextReceivedBinding.inflate(inflater, parent, false));
+    public RecyclerView.ViewHolder onCreateViewHolder(
+            @NonNull ViewGroup parent,
+            int viewType
+    ) {
 
-            // TODO Người 3: thêm holder riêng cho từng loại tin, VD:
-            // case VT_IMAGE_SENT:
-            // case VT_IMAGE_RECEIVED:
-            //     return new ImageMessageHolder(ItemMessageImageBinding.inflate(inflater, parent, false));
+        LayoutInflater inflater =
+                LayoutInflater.from(parent.getContext());
+
+        switch (viewType) {
+
+            case VT_TYPING:
+
+                return new TypingHolder(
+                        ItemMessageTypingBinding.inflate(
+                                inflater, parent, false
+                        )
+                );
+
+            case VT_TEXT_SENT:
+
+                return new SentTextHolder(
+                        ItemMessageTextSentBinding.inflate(
+                                inflater, parent, false
+                        )
+                );
+
+            case VT_TEXT_RECEIVED:
+
+                return new ReceivedTextHolder(
+                        ItemMessageTextReceivedBinding.inflate(
+                                inflater, parent, false
+                        )
+                );
+
+            // Hình ảnh
+            case VT_IMAGE_SENT:
+            case VT_IMAGE_RECEIVED:
+
+                // Video
+            case VT_VIDEO_SENT:
+            case VT_VIDEO_RECEIVED:
+
+                // File
+            case VT_FILE_SENT:
+            case VT_FILE_RECEIVED:
+
+                // Cuộc gọi
+            case VT_CALL_SENT:
+            case VT_CALL_RECEIVED:
+
+                return new MediaMessageHolder(
+                        ItemMessageMediaBinding.inflate(
+                                inflater, parent, false
+                        )
+                );
 
             default:
-                // Tạm thời: loại tin chưa có giao diện riêng → hiện dạng bong bóng chữ "[Hình ảnh]", "[Tệp] ..."
+
                 boolean sent = viewType % 2 == 1;
+
                 return sent
-                        ? new SentTextHolder(ItemMessageTextSentBinding.inflate(inflater, parent, false))
-                        : new ReceivedTextHolder(ItemMessageTextReceivedBinding.inflate(inflater, parent, false));
+                        ? new SentTextHolder(
+                        ItemMessageTextSentBinding.inflate(
+                                inflater, parent, false
+                        )
+                )
+                        : new ReceivedTextHolder(
+                        ItemMessageTextReceivedBinding.inflate(
+                                inflater, parent, false
+                        )
+                );
         }
     }
 
@@ -252,8 +313,20 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     }
 
     @Override
-    public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
-        if (holder instanceof TypingHolder) ((TypingHolder) holder).stop();
+    public void onViewRecycled(
+            @NonNull RecyclerView.ViewHolder holder
+    ) {
+
+        if (holder instanceof TypingHolder) {
+
+            ((TypingHolder) holder).stop();
+        }
+
+        if (holder instanceof MediaMessageHolder) {
+
+            ((MediaMessageHolder) holder).clearMedia();
+        }
+
         super.onViewRecycled(holder);
     }
 
@@ -480,6 +553,546 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         void stop() {
             for (ObjectAnimator a : animators) a.cancel();
             animators.clear();
+        }
+    }
+
+    class MediaMessageHolder extends BaseHolder {
+
+        private final ItemMessageMediaBinding b;
+
+        MediaMessageHolder(ItemMessageMediaBinding binding) {
+
+            super(binding.getRoot());
+
+            this.b = binding;
+        }
+
+        @Override
+        public void bind(
+                @NonNull Message m,
+                boolean isMine,
+                boolean showAvatar
+        ) {
+
+            resetMediaViews();
+
+            // Khoảng cách giữa các tin nhắn
+            applyGroupSpacing(itemView, groupPosition);
+
+            // Thời gian phía trên tin nhắn
+            bindTimeHeader(
+                    b.tvTimeHeader,
+                    showTimeHeader,
+                    m.getCreatedAt()
+            );
+
+            // Tin gửi bên phải, tin nhận bên trái
+            b.messageRow.setGravity(
+                    isMine
+                            ? Gravity.END | Gravity.BOTTOM
+                            : Gravity.START | Gravity.BOTTOM
+            );
+
+            bindSenderAvatar(isMine, showAvatar);
+
+            if (m.isRecalled()) {
+
+                showFallback(
+                        itemView.getContext().getString(
+                                R.string.message_recalled
+                        )
+                );
+
+            } else {
+
+                String type = m.getType();
+
+                Attachment attachment = getAttachment(m);
+
+                if (Constants.MSG_TYPE_CALL.equals(type)) {
+
+                    bindCall(m, isMine);
+
+                } else if (attachment == null
+                        || !MediaFileUtils.isValidUrl(
+                        attachment.getUrl()
+                )) {
+
+                    showFallback("Không tìm thấy nội dung đính kèm");
+
+                } else if (Constants.MSG_TYPE_IMAGE.equals(type)) {
+
+                    bindImage(attachment);
+
+                } else if (Constants.MSG_TYPE_VIDEO.equals(type)) {
+
+                    bindVideo(attachment);
+
+                } else if (Constants.MSG_TYPE_FILE.equals(type)) {
+
+                    bindFile(attachment);
+
+                } else {
+
+                    showFallback("Nội dung không được hỗ trợ");
+                }
+            }
+
+            bindMessageStatus(m, isMine);
+
+            // Nhấn giữ để hiện hoặc ẩn giờ gửi
+            View.OnLongClickListener timeListener = v -> {
+
+                String id = m.getMessageId();
+
+                if (id == null) {
+                    return false;
+                }
+
+                if (!expanded.remove(id)) {
+                    expanded.add(id);
+                }
+
+                int position = getAdapterPosition();
+
+                if (position != RecyclerView.NO_POSITION) {
+                    notifyItemChanged(position);
+                }
+
+                return true;
+            };
+
+            b.imageCard.setOnLongClickListener(timeListener);
+            b.imgMessage.setOnLongClickListener(timeListener);
+            b.tvMediaTitle.setOnLongClickListener(timeListener);
+        }
+
+        private Attachment getAttachment(Message message) {
+
+            List<Attachment> attachments =
+                    message.getAttachments();
+
+            if (attachments == null || attachments.isEmpty()) {
+                return null;
+            }
+
+            return attachments.get(0);
+        }
+
+        // ===================== HIỂN THỊ ẢNH =====================
+
+        private void bindImage(Attachment attachment) {
+
+            b.imgMessage.setVisibility(View.VISIBLE);
+
+            b.imgMessage.setContentDescription("Hình ảnh");
+
+            Glide.with(b.imgMessage)
+                    .load(attachment.getUrl())
+                    .centerCrop()
+                    .placeholder(
+                            android.R.drawable.ic_menu_gallery
+                    )
+                    .error(
+                            android.R.drawable.ic_menu_report_image
+                    )
+                    .into(b.imgMessage);
+
+            b.imgMessage.setOnClickListener(v ->
+
+                    MediaViewerActivity.open(
+                            v.getContext(),
+                            attachment,
+                            Constants.MSG_TYPE_IMAGE
+                    )
+            );
+        }
+
+        // ===================== HIỂN THỊ VIDEO =====================
+
+        private void bindVideo(Attachment attachment) {
+
+            b.imgMessage.setVisibility(View.VISIBLE);
+
+            b.imgMessage.setContentDescription("Video");
+
+            String thumbnailUrl =
+                    getVideoThumbnailUrl(attachment.getUrl());
+
+            Glide.with(b.imgMessage)
+                    .load(thumbnailUrl)
+                    .centerCrop()
+                    .placeholder(
+                            android.R.drawable.ic_media_play
+                    )
+                    .error(
+                            android.R.drawable.ic_media_play
+                    )
+                    .into(b.imgMessage);
+
+            b.tvMediaTitle.setVisibility(View.VISIBLE);
+
+            b.tvMediaTitle.setText(
+                    attachment.getFileName() != null
+                            ? attachment.getFileName()
+                            : "Video"
+            );
+
+            b.tvMediaDetail.setVisibility(View.VISIBLE);
+
+            b.tvMediaDetail.setText(
+                    MediaFileUtils.formatDuration(
+                            attachment.getDuration()
+                    )
+                            + " · "
+                            + MediaFileUtils.formatFileSize(
+                            attachment.getFileSize()
+                    )
+            );
+
+            b.btnMediaAction.setVisibility(View.VISIBLE);
+            b.btnMediaAction.setText("Phát video");
+
+            View.OnClickListener playListener = v ->
+
+                    MediaViewerActivity.open(
+                            v.getContext(),
+                            attachment,
+                            Constants.MSG_TYPE_VIDEO
+                    );
+
+            b.imgMessage.setOnClickListener(playListener);
+
+            b.btnMediaAction.setOnClickListener(playListener);
+
+            bindDownloadButton(attachment);
+        }
+
+        // ===================== HIỂN THỊ FILE =====================
+
+        private void bindFile(Attachment attachment) {
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            b.tvMediaTitle.setVisibility(View.VISIBLE);
+
+            b.tvMediaTitle.setText(
+                    attachment.getFileName() != null
+                            ? attachment.getFileName()
+                            : "File đính kèm"
+            );
+
+            b.tvMediaTitle.setCompoundDrawablesWithIntrinsicBounds(
+                    android.R.drawable.ic_menu_save,
+                    0,
+                    0,
+                    0
+            );
+
+            b.tvMediaTitle.setCompoundDrawablePadding(
+                    (int) dp(itemView.getContext(), 8)
+            );
+
+            b.tvMediaDetail.setVisibility(View.VISIBLE);
+
+            b.tvMediaDetail.setText(
+                    MediaFileUtils.formatFileSize(
+                            attachment.getFileSize()
+                    )
+            );
+
+            b.btnMediaAction.setVisibility(View.VISIBLE);
+
+            b.btnMediaAction.setText("Mở file");
+
+            b.btnMediaAction.setOnClickListener(v ->
+
+                    MediaFileUtils.openFile(
+                            v.getContext(),
+                            attachment
+                    )
+            );
+
+            b.tvMediaTitle.setOnClickListener(v ->
+
+                    MediaFileUtils.openFile(
+                            v.getContext(),
+                            attachment
+                    )
+            );
+
+            bindDownloadButton(attachment);
+        }
+
+        // ===================== HIỂN THỊ CUỘC GỌI =====================
+
+        private void bindCall(Message message, boolean isMine) {
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            boolean videoCall =
+                    Constants.CALL_TYPE_VIDEO.equals(
+                            message.getCallType()
+                    )
+                            || Constants.CALL_TYPE_VIDEO.equals(
+                            message.getText()
+                    );
+
+            b.tvMediaTitle.setVisibility(View.VISIBLE);
+
+            b.tvMediaTitle.setText(
+                    videoCall
+                            ? "Cuộc gọi video"
+                            : "Cuộc gọi thoại"
+            );
+
+            b.tvMediaTitle.setCompoundDrawablesWithIntrinsicBounds(
+                    videoCall
+                            ? android.R.drawable.ic_menu_camera
+                            : android.R.drawable.ic_menu_call,
+                    0,
+                    0,
+                    0
+            );
+
+            b.tvMediaTitle.setCompoundDrawablePadding(
+                    (int) dp(itemView.getContext(), 8)
+            );
+
+            String direction =
+                    isMine ? "Cuộc gọi đi" : "Cuộc gọi đến";
+
+            String status = message.getCallStatus();
+
+            String detail;
+
+            if (Constants.CALL_STATUS_MISSED.equals(status)) {
+
+                detail = "Cuộc gọi nhỡ";
+
+            } else if (Constants.CALL_STATUS_BUSY.equals(status)) {
+
+                detail = "Người nhận đang bận";
+
+            } else if ("declined".equals(status)) {
+
+                detail = "Đã từ chối";
+
+            } else if ("cancelled".equals(status)) {
+
+                detail = "Đã hủy";
+
+            } else if (Constants.CALL_STATUS_ENDED.equals(status)) {
+
+                detail = "Đã kết thúc";
+
+                if (message.getCallDuration() > 0) {
+
+                    detail += " · "
+                            + MediaFileUtils.formatDuration(
+                            message.getCallDuration()
+                    );
+                }
+
+            } else {
+
+                detail = "Không có thông tin trạng thái";
+            }
+
+            b.tvMediaDetail.setVisibility(View.VISIBLE);
+
+            b.tvMediaDetail.setText(
+                    direction + "\n" + detail
+            );
+        }
+
+        // ===================== TẢI FILE =====================
+
+        private void bindDownloadButton(Attachment attachment) {
+
+            b.btnMediaDownload.setVisibility(View.VISIBLE);
+
+            b.btnMediaDownload.setOnClickListener(v ->
+
+                    MediaFileUtils.download(
+                            v.getContext(),
+                            attachment.getUrl(),
+                            attachment.getFileName(),
+                            attachment.getFileType()
+                    )
+            );
+        }
+
+        // ===================== THUMBNAIL VIDEO =====================
+
+        private String getVideoThumbnailUrl(String videoUrl) {
+
+            if (videoUrl == null
+                    || !videoUrl.contains("/video/upload/")) {
+                return videoUrl;
+            }
+
+            // Bỏ query string nếu có
+            int query = videoUrl.indexOf('?');
+
+            String url = query >= 0
+                    ? videoUrl.substring(0, query)
+                    : videoUrl;
+
+            int lastSlash = url.lastIndexOf('/');
+            int lastDot = url.lastIndexOf('.');
+
+            if (lastDot > lastSlash) {
+
+                url = url.substring(0, lastDot);
+            }
+
+            return url.replace(
+                    "/video/upload/",
+                    "/video/upload/so_0,w_480,c_limit/"
+            ) + ".jpg";
+        }
+
+        // ===================== AVATAR NGƯỜI GỬI =====================
+
+        private void bindSenderAvatar(
+                boolean isMine,
+                boolean showAvatar
+        ) {
+
+            if (isMine) {
+
+                b.avatarContainer.setVisibility(View.GONE);
+
+            } else {
+
+                b.avatarContainer.setVisibility(
+                        showAvatar
+                                ? View.VISIBLE
+                                : View.INVISIBLE
+                );
+
+                if (showAvatar) {
+
+                    AvatarUtils.bind(
+                            b.tvAvatarInitial,
+                            b.imgAvatar,
+                            otherUser != null
+                                    ? otherUser.getDisplayName()
+                                    : null,
+                            otherUser != null
+                                    ? otherUser.getAvatarUrl()
+                                    : null
+                    );
+                }
+            }
+        }
+
+        // ===================== TRẠNG THÁI TIN NHẮN =====================
+
+        private void bindMessageStatus(
+                Message message,
+                boolean isMine
+        ) {
+
+            String status = isMine
+                    ? statusFor(itemView, message)
+                    : null;
+
+            String time = isExpanded(message)
+                    ? TimeUtils.formatMessageTime(
+                    message.getCreatedAt()
+            )
+                    : null;
+
+            String line = time != null && status != null
+                    ? time + " · " + status
+                    : time != null ? time : status;
+
+            b.tvTime.setGravity(
+                    isMine ? Gravity.END : Gravity.START
+            );
+
+            b.tvTime.setVisibility(
+                    line != null ? View.VISIBLE : View.GONE
+            );
+
+            b.tvTime.setText(line);
+
+            boolean seen =
+                    isMine && showSeenAvatar(message);
+
+            b.seenAvatarContainer.setVisibility(
+                    seen ? View.VISIBLE : View.GONE
+            );
+
+            if (seen) {
+
+                AvatarUtils.bind(
+                        b.tvSeenInitial,
+                        b.imgSeenAvatar,
+                        otherUser != null
+                                ? otherUser.getDisplayName()
+                                : null,
+                        otherUser != null
+                                ? otherUser.getAvatarUrl()
+                                : null
+                );
+            }
+        }
+
+        // ===================== NỘI DUNG KHÔNG TỒN TẠI =====================
+
+        private void showFallback(String text) {
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            b.tvImageFallback.setVisibility(View.VISIBLE);
+
+            b.tvImageFallback.setText(text);
+        }
+
+        // ===================== RESET VIEW =====================
+
+        private void resetMediaViews() {
+
+            Glide.with(b.imgMessage).clear(b.imgMessage);
+
+            b.imgMessage.setImageDrawable(null);
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            b.tvImageFallback.setVisibility(View.GONE);
+
+            b.tvMediaTitle.setVisibility(View.GONE);
+            b.tvMediaTitle.setText(null);
+
+            b.tvMediaTitle.setCompoundDrawablesWithIntrinsicBounds(
+                    0, 0, 0, 0
+            );
+
+            b.tvMediaDetail.setVisibility(View.GONE);
+            b.tvMediaDetail.setText(null);
+
+            b.btnMediaAction.setVisibility(View.GONE);
+            b.btnMediaDownload.setVisibility(View.GONE);
+
+            b.imgMessage.setOnClickListener(null);
+            b.imgMessage.setOnLongClickListener(null);
+
+            b.imageCard.setOnClickListener(null);
+            b.imageCard.setOnLongClickListener(null);
+
+            b.tvMediaTitle.setOnClickListener(null);
+            b.tvMediaTitle.setOnLongClickListener(null);
+
+            b.btnMediaAction.setOnClickListener(null);
+            b.btnMediaDownload.setOnClickListener(null);
+        }
+
+        void clearMedia() {
+
+            resetMediaViews();
         }
     }
 }

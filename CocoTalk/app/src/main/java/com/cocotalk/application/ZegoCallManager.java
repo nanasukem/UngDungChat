@@ -4,8 +4,13 @@ package com.cocotalk.application;
 import android.text.TextUtils;
 import android.util.Log;
 
+import java.util.List;
+
 import com.zegocloud.uikit.prebuilt.call.ZegoUIKitPrebuiltCallService;
 import com.zegocloud.uikit.prebuilt.call.invite.ZegoUIKitPrebuiltCallInvitationConfig;
+import com.zegocloud.uikit.prebuilt.call.invite.internal.ZegoInvitationCallListener;
+import com.zegocloud.uikit.prebuilt.call.invite.internal.ZegoCallUser;
+import com.zegocloud.uikit.prebuilt.call.invite.internal.ZegoCallType;
 
 public class ZegoCallManager {
 
@@ -95,6 +100,9 @@ public class ZegoCallManager {
             currentUserId = userId;
             initialized = true;
 
+            // Đăng ký theo dõi lịch sử cuộc gọi
+            setupCallHistoryListeners();
+
             Log.d(TAG, "Zego init requested");
 
         } catch (Exception e) {
@@ -121,6 +129,9 @@ public class ZegoCallManager {
 
     public static void logout() {
 
+        // Xóa trạng thái theo dõi lịch sử cuộc gọi
+        CallHistoryManager.reset();
+
         if (initialized) {
             ZegoUIKitPrebuiltCallService.unInit();
         }
@@ -130,5 +141,103 @@ public class ZegoCallManager {
         currentUserId = null;
 
         Log.d(TAG, "ZEGOCLOUD logged out");
+    }
+
+    private static void setupCallHistoryListeners() {
+
+        ZegoUIKitPrebuiltCallService.events.invitationEvents
+                .setInvitationListener(
+                        new ZegoInvitationCallListener() {
+
+                            @Override
+                            public void onIncomingCallReceived(
+                                    String callID,
+                                    ZegoCallUser caller,
+                                    ZegoCallType callType,
+                                    List<ZegoCallUser> callees
+                            ) {
+
+                                Log.d(TAG, "Incoming call: " + callID);
+                            }
+
+                            @Override
+                            public void onIncomingCallCanceled(
+                                    String callID,
+                                    ZegoCallUser caller
+                            ) {
+
+                                Log.d(TAG, "Incoming call canceled: " + callID);
+                            }
+
+                            @Override
+                            public void onIncomingCallTimeout(
+                                    String callID,
+                                    ZegoCallUser caller
+                            ) {
+
+                                Log.d(TAG, "Incoming call timeout: " + callID);
+                            }
+
+                            @Override
+                            public void onOutgoingCallAccepted(
+                                    String callID,
+                                    ZegoCallUser callee
+                            ) {
+
+                                Log.d(TAG, "Outgoing call accepted: " + callID);
+
+                                CallHistoryManager.accepted(callID);
+                            }
+
+                            @Override
+                            public void onOutgoingCallRejectedCauseBusy(
+                                    String callID,
+                                    ZegoCallUser callee
+                            ) {
+
+                                Log.d(TAG, "User busy: " + callID);
+
+                                CallHistoryManager.busy();
+                            }
+
+                            @Override
+                            public void onOutgoingCallDeclined(
+                                    String callID,
+                                    ZegoCallUser callee
+                            ) {
+
+                                Log.d(TAG, "Outgoing call declined: " + callID);
+
+                                CallHistoryManager.declined();
+                            }
+
+                            @Override
+                            public void onOutgoingCallTimeout(
+                                    String callID,
+                                    List<ZegoCallUser> callees
+                            ) {
+
+                                Log.d(TAG, "Outgoing call timeout: " + callID);
+
+                                CallHistoryManager.missed();
+                            }
+                        });
+
+        // Người gọi nhấn nút hủy cuộc gọi
+        ZegoUIKitPrebuiltCallService.events.invitationEvents
+                .setOutgoingCallButtonListener(() -> {
+
+                    Log.d(TAG, "Outgoing call cancelled");
+
+                    CallHistoryManager.cancelled();
+                });
+        // Theo dõi cuộc gọi kết thúc
+        ZegoUIKitPrebuiltCallService.events.callEvents
+                .setCallEndListener((reason, jsonObject) -> {
+
+                    Log.d(TAG, "Call ended: " + reason);
+
+                    CallHistoryManager.ended();
+                });
     }
 }

@@ -97,4 +97,7 @@ dependencies {
     //SDK
     implementation("im.zego:zego_uikit_prebuilt_call_android:+")
 
+    //Cloudinary
+    implementation("com.cloudinary:cloudinary-android:2.5.0")
+
 }
