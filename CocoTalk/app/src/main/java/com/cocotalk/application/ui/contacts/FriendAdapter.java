@@ -14,7 +14,9 @@ import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.FriendRepo;
 import com.cocotalk.application.databinding.ItemFriendBinding;
+import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.PhoneUtils;
+import com.cocotalk.application.utils.TimeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +30,8 @@ public class FriendAdapter extends RecyclerView.Adapter<FriendAdapter.ViewHolder
         void onChatClick(User user, String displayName);
 
         default void onCallClick(User user, String displayName) { }
+
+        default void onLongClick(FriendRepo.FriendItem item, String displayName) { }
     }
 
     private OnFriendClickListener listener;
@@ -95,6 +99,13 @@ public class FriendAdapter extends RecyclerView.Adapter<FriendAdapter.ViewHolder
             binding.getRoot().setOnClickListener(v -> {
                 if (listener != null) listener.onChatClick(user, nameForClick);
             });
+            binding.getRoot().setOnLongClickListener(v -> {
+                if (listener != null) {
+                    listener.onLongClick(item, nameForClick);
+                    return true;
+                }
+                return false;
+            });
             binding.btnChat.setOnClickListener(v -> {
                 if (listener != null) listener.onChatClick(user, nameForClick);
             });
@@ -102,29 +113,20 @@ public class FriendAdapter extends RecyclerView.Adapter<FriendAdapter.ViewHolder
                 if (listener != null) listener.onCallClick(user, nameForClick);
             });
 
-            int colorIndex = Math.abs(displayName != null ? displayName.hashCode() : 0) % AVATAR_BG_COLORS.length;
-            int bgColor = ContextCompat.getColor(itemView.getContext(), AVATAR_BG_COLORS[colorIndex]);
-            int fgColor = ContextCompat.getColor(itemView.getContext(), AVATAR_FG_COLORS[colorIndex]);
-            binding.tvAvatarInitial.setBackgroundTintList(ColorStateList.valueOf(bgColor));
-            binding.tvAvatarInitial.setTextColor(fgColor);
-
-            if (user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty()) {
-                binding.imgAvatar.setVisibility(View.VISIBLE);
-                binding.tvAvatarInitial.setVisibility(View.GONE);
-                Glide.with(itemView.getContext())
-                        .load(user.getAvatarUrl())
-                        .into(binding.imgAvatar);
-            } else {
-                binding.imgAvatar.setVisibility(View.GONE);
-                binding.tvAvatarInitial.setVisibility(View.VISIBLE);
-                binding.tvAvatarInitial.setText(extractInitial(displayName));
-            }
+            AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, displayName, user.getAvatarUrl());
 
             boolean online = user.isOnline();
             binding.viewOnline.setVisibility(online ? View.VISIBLE : View.GONE);
             if (online) {
                 binding.tvStatus.setText(R.string.status_online);
                 binding.tvStatus.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.status_online_text));
+            } else if (user.getLastSeen() > 0) {
+                String lastSeenText = itemView.getContext().getString(
+                        R.string.status_last_seen,
+                        TimeUtils.formatConversationTime(itemView.getContext(), user.getLastSeen())
+                );
+                binding.tvStatus.setText(lastSeenText);
+                binding.tvStatus.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.md_on_surface_variant));
             } else {
                 binding.tvStatus.setText(PhoneUtils.formatDisplayPhone(user.getPhone()));
                 binding.tvStatus.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.md_on_surface_variant));

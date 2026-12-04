@@ -21,8 +21,10 @@ public class AuthViewModel extends ViewModel {
 
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> loginPasswordFailed = new MutableLiveData<>(false);
     private final MutableLiveData<String> verificationIdLive = new MutableLiveData<>();
-    private final MutableLiveData<FirebaseUser> authenticatedUser = new MutableLiveData<>();
+    private final MutableLiveData<FirebaseUser> otpVerifiedUser = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> passwordUpdated = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> hasExistingProfile = new MutableLiveData<>();
     private final MutableLiveData<Boolean> profileSaved = new MutableLiveData<>(false);
 
@@ -30,8 +32,10 @@ public class AuthViewModel extends ViewModel {
 
     public LiveData<Boolean> getIsLoading() { return isLoading; }
     public LiveData<String> getErrorMessage() { return errorMessage; }
+    public LiveData<Boolean> getLoginPasswordFailed() { return loginPasswordFailed; }
     public LiveData<String> getVerificationIdLive() { return verificationIdLive; }
-    public LiveData<FirebaseUser> getAuthenticatedUser() { return authenticatedUser; }
+    public LiveData<FirebaseUser> getOtpVerifiedUser() { return otpVerifiedUser; }
+    public LiveData<Boolean> getPasswordUpdated() { return passwordUpdated; }
     public LiveData<Boolean> getHasExistingProfile() { return hasExistingProfile; }
     public LiveData<Boolean> getProfileSaved() { return profileSaved; }
 
@@ -39,10 +43,39 @@ public class AuthViewModel extends ViewModel {
         errorMessage.setValue(null);
     }
 
+    public void clearLoginPasswordFailed() {
+        loginPasswordFailed.setValue(false);
+    }
+
     public void clearVerificationId() {
         verificationIdLive.setValue(null);
     }
 
+    public void clearOtpVerifiedUser() {
+        otpVerifiedUser.setValue(null);
+    }
+
+    // Đăng nhập bằng SĐT + Mật khẩu.
+    public void loginWithPassword(@NonNull String normalizedPhone, @NonNull String password) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+        loginPasswordFailed.setValue(false);
+
+        authRepo.signInWithPhonePassword(normalizedPhone, password, new AuthRepo.AuthCallback() {
+            @Override
+            public void onSuccess(FirebaseUser user) {
+                checkUserProfile(user.getUid(), normalizedPhone);
+            }
+
+            @Override
+            public void onError(String message) {
+                isLoading.postValue(false);
+                loginPasswordFailed.postValue(true);
+            }
+        });
+    }
+
+    // Gửi mã OTP cho luồng Đăng ký hoặc Quên mật khẩu.
     public void sendOtp(@NonNull String normalizedPhone, @NonNull Activity activity, boolean isResend) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -51,7 +84,7 @@ public class AuthViewModel extends ViewModel {
                 new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
                     @Override
                     public void onVerificationCompleted(@NonNull PhoneAuthCredential credential) {
-                        signInWithCredential(credential);
+                        signInWithPhoneCredential(credential);
                     }
 
                     @Override
@@ -69,24 +102,51 @@ public class AuthViewModel extends ViewModel {
                     }
                 };
 
-        // Không truyền ForceResendingToken cho số thử nghiệm hoặc khi chưa có token hợp lệ để tránh bị Firebase bỏ qua
         authRepo.sendOtp(normalizedPhone, activity, callbacks, (isResend && sharedResendToken != null) ? sharedResendToken : null);
     }
 
     public void verifyOtpCode(@NonNull String verificationId, @NonNull String otpCode) {
         PhoneAuthCredential credential = PhoneAuthProvider.getCredential(verificationId, otpCode);
-        signInWithCredential(credential);
+        signInWithPhoneCredential(credential);
     }
 
-    public void signInWithCredential(@NonNull PhoneAuthCredential credential) {
+    public void signInWithPhoneCredential(@NonNull PhoneAuthCredential credential) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
 
         authRepo.signInWithCredential(credential, new AuthRepo.AuthCallback() {
             @Override
             public void onSuccess(FirebaseUser user) {
-                authenticatedUser.postValue(user);
-                checkUserProfile(user.getUid(), user.getPhoneNumber());
+                isLoading.postValue(false);
+                otpVerifiedUser.postValue(user);
+            }
+
+            @Override
+            public void onError(String message) {
+                isLoading.postValue(false);
+                errorMessage.postValue(message);
+            }
+        });
+    }
+
+    // Lưu mật khẩu mới sau khi xác thực OTP thành công
+    public void setOrUpdatePassword(@NonNull String normalizedPhone, @NonNull String newPassword) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+
+        authRepo.setOrUpdatePassword(normalizedPhone, newPassword, new AuthRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                passwordUpdated.postValue(true);
+                FirebaseUser user = authRepo.getCurrentUser();
+                if (user != null) {
+                    String phone = user.getPhoneNumber() != null && !user.getPhoneNumber().isEmpty()
+                            ? user.getPhoneNumber()
+                            : normalizedPhone;
+                    checkUserProfile(user.getUid(), phone);
+                } else {
+                    isLoading.postValue(false);
+                }
             }
 
             @Override

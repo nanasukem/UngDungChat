@@ -9,6 +9,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -20,10 +21,19 @@ import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
 
 public class LoginActivity extends AppCompatActivity {
+
+    private static final int MODE_WELCOME = 0;
+    private static final int MODE_LOGIN = 1;
+    private static final int MODE_REGISTER = 2;
+    private static final int MODE_FORGOT_PASSWORD = 3;
+
+    private static final String STATE_MODE = "state_auth_mode";
+    private static final String STATE_PHONE = "state_normalized_phone";
+
     private ActivityLoginBinding binding;
     private AuthViewModel viewModel;
     private String currentNormalizedPhone = "";
-    private boolean isPhoneStepVisible = false;
+    private int currentMode = MODE_WELCOME;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -41,26 +51,43 @@ public class LoginActivity extends AppCompatActivity {
         setupListeners();
         setupBackNavigation();
         observeViewModel();
+
+        if (savedInstanceState != null) {
+            currentMode = savedInstanceState.getInt(STATE_MODE, MODE_WELCOME);
+            currentNormalizedPhone = savedInstanceState.getString(STATE_PHONE, "");
+            if (currentMode != MODE_WELCOME) {
+                showInputStep(currentMode, false);
+            }
+        }
     }
 
     private void setupListeners() {
-        // Nút đổi ngôn ngữ hỗ trợ
         binding.btnLanguage.setOnClickListener(v -> showLanguagePicker());
 
-        // Bấm "Đăng nhập"
-        binding.btnWelcomeLogin.setOnClickListener(v -> showPhoneInputStep(false));
+        // Bấm "Đăng nhập" → nhập SĐT + mật khẩu
+        binding.btnWelcomeLogin.setOnClickListener(v -> showInputStep(MODE_LOGIN, true));
 
-        // Bấm "Tạo tài khoản mới"
-        binding.btnWelcomeRegister.setOnClickListener(v -> showPhoneInputStep(true));
+        // Bấm "Tạo tài khoản mới" → nhập SĐT → gửi OTP → đặt mật khẩu
+        binding.btnWelcomeRegister.setOnClickListener(v -> showInputStep(MODE_REGISTER, true));
 
-        // Nút quay lại
-        binding.toolbarPhone.setNavigationOnClickListener(v -> showWelcomeStep());
+        // Bấm "Quên mật khẩu?" → nhập SĐT → gửi OTP → tạo mật khẩu mới
+        binding.btnForgotPassword.setOnClickListener(v -> showInputStep(MODE_FORGOT_PASSWORD, true));
 
-        binding.btnSendOtp.setOnClickListener(v -> triggerSendOtp());
+        binding.toolbarPhone.setNavigationOnClickListener(v -> navigateBackFromInputStep());
+
+        binding.btnSendOtp.setOnClickListener(v -> handlePrimaryAction());
 
         binding.edtPhone.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                triggerSendOtp();
+                handlePrimaryAction();
+                return true;
+            }
+            return false;
+        });
+
+        binding.edtPassword.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                handlePrimaryAction();
                 return true;
             }
             return false;
@@ -71,8 +98,8 @@ public class LoginActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (isPhoneStepVisible) {
-                    showWelcomeStep();
+                if (currentMode != MODE_WELCOME) {
+                    navigateBackFromInputStep();
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -81,28 +108,62 @@ public class LoginActivity extends AppCompatActivity {
         });
     }
 
-    private void showPhoneInputStep(boolean isRegisterMode) {
-        isPhoneStepVisible = true;
+    private void navigateBackFromInputStep() {
+        if (currentMode == MODE_FORGOT_PASSWORD) {
+            showInputStep(MODE_LOGIN, false);
+        } else {
+            showWelcomeStep();
+        }
+    }
+
+    private void showInputStep(int mode, boolean focusInput) {
+        currentMode = mode;
+        binding.tilPhone.setError(null);
+        binding.tilPassword.setError(null);
+
         binding.layoutWelcome.setVisibility(View.GONE);
         binding.layoutPhoneStep.setVisibility(View.VISIBLE);
 
-        binding.toolbarPhone.setTitle(isRegisterMode
-                ? R.string.register_toolbar_title
-                : R.string.login_toolbar_title);
-        binding.tvTopBanner.setText(isRegisterMode
-                ? R.string.register_banner_text
-                : R.string.login_banner_text);
+        boolean isLogin = (mode == MODE_LOGIN);
+        boolean isForgot = (mode == MODE_FORGOT_PASSWORD);
 
-        binding.edtPhone.requestFocus();
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.showSoftInput(binding.edtPhone, InputMethodManager.SHOW_IMPLICIT);
+        binding.tilPassword.setVisibility(isLogin ? View.VISIBLE : View.GONE);
+        binding.btnForgotPassword.setVisibility(isLogin ? View.VISIBLE : View.GONE);
+        binding.edtPhone.setImeOptions(isLogin ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
+
+        if (isLogin) {
+            binding.toolbarPhone.setTitle(R.string.login_toolbar_title);
+            binding.tvTopBanner.setText(R.string.login_password_banner_text);
+            binding.tvTitle.setText(R.string.login_password_title);
+            binding.tvSubtitle.setText(R.string.login_password_subtitle);
+            binding.btnSendOtp.setText(R.string.welcome_btn_login);
+        } else if (isForgot) {
+            binding.toolbarPhone.setTitle(R.string.forgot_password_toolbar_title);
+            binding.tvTopBanner.setText(R.string.forgot_password_banner_text);
+            binding.tvTitle.setText(R.string.forgot_password_title);
+            binding.tvSubtitle.setText(R.string.forgot_password_subtitle);
+            binding.btnSendOtp.setText(R.string.forgot_password_btn_send_otp);
+        } else {
+            binding.toolbarPhone.setTitle(R.string.register_toolbar_title);
+            binding.tvTopBanner.setText(R.string.register_banner_text);
+            binding.tvTitle.setText(R.string.login_title);
+            binding.tvSubtitle.setText(R.string.login_subtitle);
+            binding.btnSendOtp.setText(R.string.login_btn_send_otp);
+        }
+
+        if (focusInput) {
+            binding.edtPhone.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(binding.edtPhone, InputMethodManager.SHOW_IMPLICIT);
+            }
         }
     }
 
     private void showWelcomeStep() {
-        isPhoneStepVisible = false;
+        currentMode = MODE_WELCOME;
         binding.tilPhone.setError(null);
+        binding.tilPassword.setError(null);
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null && getCurrentFocus() != null) {
             imm.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
@@ -114,7 +175,6 @@ public class LoginActivity extends AppCompatActivity {
     private void showLanguagePicker() {
         String[] languages = {"Tiếng Việt", "English"};
         String currentLang = LocaleHelper.getLanguage(this);
-        int checkedItem = "en".equals(currentLang) ? 1 : 0;
 
         new AlertDialog.Builder(this)
                 .setItems(languages, (dialog, which) -> {
@@ -127,7 +187,7 @@ public class LoginActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void triggerSendOtp() {
+    private void handlePrimaryAction() {
         String rawPhone = binding.edtPhone.getText() != null
                 ? binding.edtPhone.getText().toString().trim()
                 : "";
@@ -139,7 +199,27 @@ public class LoginActivity extends AppCompatActivity {
         binding.tilPhone.setError(null);
 
         currentNormalizedPhone = PhoneUtils.normalizePhone(rawPhone);
-        viewModel.sendOtp(currentNormalizedPhone, this, false);
+
+        if (currentMode == MODE_LOGIN) {
+            String password = binding.edtPassword.getText() != null
+                    ? binding.edtPassword.getText().toString()
+                    : "";
+            if (password.length() < 6) {
+                binding.tilPassword.setError(getString(R.string.error_password_too_short));
+                return;
+            }
+            binding.tilPassword.setError(null);
+            viewModel.loginWithPassword(currentNormalizedPhone, password);
+        } else {
+            // MODE_REGISTER hoặc MODE_FORGOT_PASSWORD → gửi OTP
+            viewModel.sendOtp(currentNormalizedPhone, this, false);
+        }
+    }
+
+    private String currentFlowModeExtra() {
+        return currentMode == MODE_FORGOT_PASSWORD
+                ? OtpActivity.FLOW_FORGOT_PASSWORD
+                : OtpActivity.FLOW_REGISTER;
     }
 
     private void observeViewModel() {
@@ -148,6 +228,15 @@ public class LoginActivity extends AppCompatActivity {
             binding.progressBar.setVisibility(isBusy ? View.VISIBLE : View.GONE);
             binding.btnSendOtp.setEnabled(!isBusy);
             binding.edtPhone.setEnabled(!isBusy);
+            binding.edtPassword.setEnabled(!isBusy);
+            binding.btnForgotPassword.setEnabled(!isBusy);
+        });
+
+        viewModel.getLoginPasswordFailed().observe(this, failed -> {
+            if (Boolean.TRUE.equals(failed)) {
+                binding.tilPassword.setError(getString(R.string.error_login_wrong_credentials));
+                viewModel.clearLoginPasswordFailed();
+            }
         });
 
         viewModel.getErrorMessage().observe(this, error -> {
@@ -163,10 +252,24 @@ public class LoginActivity extends AppCompatActivity {
                 Intent intent = new Intent(this, OtpActivity.class);
                 intent.putExtra(OtpActivity.EXTRA_PHONE, currentNormalizedPhone);
                 intent.putExtra(OtpActivity.EXTRA_VERIFICATION_ID, verificationId);
+                intent.putExtra(OtpActivity.EXTRA_FLOW_MODE, currentFlowModeExtra());
                 startActivity(intent);
             }
         });
 
+        // Trường hợp Firebase tự động xác thực OTP ngay trên máy
+        viewModel.getOtpVerifiedUser().observe(this, user -> {
+            if (user == null) return;
+            viewModel.clearOtpVerifiedUser();
+            Intent intent = new Intent(this, SetPasswordActivity.class);
+            intent.putExtra(SetPasswordActivity.EXTRA_PHONE, currentNormalizedPhone);
+            intent.putExtra(SetPasswordActivity.EXTRA_FLOW_MODE, currentFlowModeExtra());
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
+
+        // Sau khi đăng nhập bằng SĐT + Mật khẩu thành công
         viewModel.getHasExistingProfile().observe(this, hasProfile -> {
             if (hasProfile == null) return;
             Intent intent = new Intent(this, hasProfile ? MainActivity.class : CreateProfileActivity.class);
@@ -174,5 +277,12 @@ public class LoginActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_MODE, currentMode);
+        outState.putString(STATE_PHONE, currentNormalizedPhone);
     }
 }

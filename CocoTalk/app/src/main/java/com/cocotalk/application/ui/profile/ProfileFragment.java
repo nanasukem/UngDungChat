@@ -1,29 +1,48 @@
 package com.cocotalk.application.ui.profile;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
-import com.bumptech.glide.Glide;
+import com.cocotalk.application.R;
+import com.cocotalk.application.ZegoCallManager;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.databinding.FragmentProfileBinding;
 import com.cocotalk.application.ui.auth.LoginActivity;
+import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.PhoneUtils;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseUser;
-import com.cocotalk.application.ZegoCallManager;
 
 public class ProfileFragment extends Fragment {
     private FragmentProfileBinding binding;
     private AuthRepo authRepo;
     private UserRepo userRepo;
+    private ProfileViewModel viewModel;
+    private User latestUser;
+
+    private final ActivityResultLauncher<String[]> avatarPicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(),
+                    uri -> {
+                        if (uri != null) {
+                            handleAvatarPicked(uri);
+                        }
+                    }
+            );
 
     @Nullable
     @Override
@@ -40,56 +59,176 @@ public class ProfileFragment extends Fragment {
 
         authRepo = new AuthRepo();
         userRepo = new UserRepo();
+        viewModel = new ViewModelProvider(this).get(ProfileViewModel.class);
 
-        loadCurrentUserProfile();
+        setupInitialPhone();
+        setupListeners();
+        observeViewModel();
 
-        binding.btnLogout.setOnClickListener(v -> performLogout());
+        FirebaseUser currentUser = authRepo.getCurrentUser();
+        if (currentUser != null) {
+            // Đảm bảo dữ liệu user đã được migrate nếu đăng nhập lại
+            userRepo.getOrMigrateUserForAuth(currentUser.getUid(), currentUser.getPhoneNumber(),
+                    new UserRepo.UserCallback() {
+                        @Override
+                        public void onResult(@Nullable User user) {
+                            if (isAdded()) {
+                                viewModel.startListening(currentUser.getUid());
+                            }
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (isAdded()) {
+                                viewModel.startListening(currentUser.getUid());
+                            }
+                        }
+                    });
+            viewModel.startListening(currentUser.getUid());
+        }
     }
 
-    private void loadCurrentUserProfile() {
+    private void setupInitialPhone() {
         FirebaseUser currentUser = authRepo.getCurrentUser();
-        if (currentUser == null) {
-            return;
+        if (currentUser != null && currentUser.getPhoneNumber() != null) {
+            String formatted = PhoneUtils.formatDisplayPhone(currentUser.getPhoneNumber());
+            binding.tvPhone.setText(formatted);
+            binding.tvPhoneRowValue.setText(formatted);
         }
-        if (currentUser.getPhoneNumber() != null) {
-            binding.tvPhone.setText(PhoneUtils.formatDisplayPhone(currentUser.getPhoneNumber()));
-        }
+    }
 
-        userRepo.getOrMigrateUserForAuth(currentUser.getUid(), currentUser.getPhoneNumber(), new UserRepo.UserCallback() {
-            @Override
-            public void onResult(@Nullable User user) {
-                if (binding == null || user == null) return;
-                String name = user.getDisplayName() != null ? user.getDisplayName() : "";
-                binding.tvDisplayName.setText(name);
-                if (user.getPhone() != null && !user.getPhone().isEmpty()) {
-                    binding.tvPhone.setText(PhoneUtils.formatDisplayPhone(user.getPhone()));
-                }
-                if (user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty() && getContext() != null) {
-                    binding.imgAvatar.setVisibility(View.VISIBLE);
-                    binding.tvAvatarInitial.setVisibility(View.GONE);
-                    Glide.with(getContext())
-                            .load(user.getAvatarUrl())
-                            .into(binding.imgAvatar);
-                } else {
-                    binding.imgAvatar.setVisibility(View.GONE);
-                    binding.tvAvatarInitial.setVisibility(View.VISIBLE);
-                    binding.tvAvatarInitial.setText(extractInitial(name));
-                }
+    private void setupListeners() {
+        binding.btnTopEdit.setOnClickListener(v -> openEditProfile());
+        binding.profileIdentity.setOnClickListener(v -> openEditProfile());
+        binding.actionEditProfile.setOnClickListener(v -> openEditProfile());
+
+        binding.avatarContainer.setOnClickListener(v -> showAvatarOptions());
+        binding.actionChangeAvatar.setOnClickListener(v -> showAvatarOptions());
+
+        binding.rowLanguage.setOnClickListener(v -> {
+            if (getContext() != null) {
+                Toast.makeText(getContext(), R.string.msg_coming_soon, Toast.LENGTH_SHORT).show();
             }
+        });
 
-            @Override
-            public void onError(String message) {
+        binding.actionLogout.setOnClickListener(v -> confirmLogout());
+    }
+
+    private void observeViewModel() {
+        viewModel.getCurrentUser().observe(getViewLifecycleOwner(), user -> {
+            if (binding == null || user == null) return;
+            latestUser = user;
+            bindUser(user);
+        });
+
+        viewModel.getIsLoading().observe(getViewLifecycleOwner(), loading -> {
+            if (binding == null) return;
+            boolean busy = Boolean.TRUE.equals(loading);
+            binding.progressAvatar.setVisibility(busy ? View.VISIBLE : View.GONE);
+            binding.avatarContainer.setEnabled(!busy);
+            binding.actionChangeAvatar.setEnabled(!busy);
+        });
+
+        viewModel.getToastMessageRes().observe(getViewLifecycleOwner(), msgRes -> {
+            if (msgRes != null && getContext() != null) {
+                Toast.makeText(getContext(), msgRes, Toast.LENGTH_SHORT).show();
+                viewModel.clearToast();
+            }
+        });
+
+        viewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
+            if (error != null && !error.isEmpty() && getContext() != null) {
+                Toast.makeText(getContext(), error, Toast.LENGTH_LONG).show();
+                viewModel.clearError();
             }
         });
     }
 
-    private String extractInitial(String name) {
-        if (name == null || name.trim().isEmpty()) {
-            return "?";
+    private void bindUser(@NonNull User user) {
+        String name = user.getDisplayName() != null ? user.getDisplayName() : "";
+        binding.tvDisplayName.setText(name.isEmpty() ? getString(R.string.unknown_user) : name);
+
+        if (user.getPhone() != null && !user.getPhone().isEmpty()) {
+            String formatted = PhoneUtils.formatDisplayPhone(user.getPhone());
+            binding.tvPhone.setText(formatted);
+            binding.tvPhoneRowValue.setText(formatted);
         }
-        String[] parts = name.trim().split("\\s+");
-        String last = parts[parts.length - 1];
-        return String.valueOf(Character.toUpperCase(last.charAt(0)));
+
+        String bio = user.getBio() != null ? user.getBio().trim() : "";
+        if (!bio.isEmpty()) {
+            binding.tvBio.setText(bio);
+        } else {
+            binding.tvBio.setText(R.string.profile_bio_empty_hint);
+        }
+
+        AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, name, user.getAvatarUrl());
+    }
+
+    private void showAvatarOptions() {
+        if (getContext() == null) return;
+        boolean hasAvatar = latestUser != null
+                && latestUser.getAvatarUrl() != null
+                && !latestUser.getAvatarUrl().isEmpty();
+
+        if (!hasAvatar) {
+            launchAvatarPicker();
+            return;
+        }
+
+        String[] options = new String[]{
+                getString(R.string.profile_change_avatar),
+                getString(R.string.edit_profile_remove_avatar)
+        };
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.cd_avatar)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        launchAvatarPicker();
+                    } else if (which == 1) {
+                        String uid = authRepo.getCurrentUid();
+                        if (uid != null) {
+                            viewModel.removeAvatar(uid);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void launchAvatarPicker() {
+        avatarPicker.launch(new String[]{"image/*"});
+    }
+
+    private void handleAvatarPicked(@NonNull Uri uri) {
+        if (getContext() == null) return;
+        String uid = authRepo.getCurrentUid();
+        if (uid == null) return;
+
+        try {
+            requireContext().getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            );
+        } catch (SecurityException ignored) {
+        }
+
+        Toast.makeText(getContext(), R.string.msg_avatar_uploading, Toast.LENGTH_SHORT).show();
+        viewModel.uploadAndSaveAvatar(requireContext(), uid, uri);
+    }
+
+    private void openEditProfile() {
+        if (getContext() == null) return;
+        Intent intent = new Intent(requireContext(), EditProfileActivity.class);
+        startActivity(intent);
+    }
+
+    private void confirmLogout() {
+        if (getContext() == null) return;
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.profile_logout_confirm_title)
+                .setMessage(R.string.profile_logout_confirm_msg)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.profile_btn_logout, (dialog, which) -> performLogout())
+                .show();
     }
 
     private void performLogout() {

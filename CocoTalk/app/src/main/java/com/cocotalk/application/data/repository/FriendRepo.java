@@ -13,7 +13,10 @@ import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class FriendRepo {
@@ -126,13 +129,11 @@ public class FriendRepo {
                                 .addOnCompleteListener(task -> {
                                     User user = null;
                                     if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
-                                        user = task.getResult().toObject(User.class);
-                                        if (user != null && (user.getUid() == null || user.getUid().isEmpty())) {
-                                            user.setUid(task.getResult().getId());
-                                        }
+                                        user = UserRepo.parseUserSnapshot(task.getResult());
                                     }
                                     if (user == null) {
                                         user = new User(otherUid, "", otherUid, "");
+                                        user.setOnline(false);
                                     }
 
                                     FriendItem item = new FriendItem(req, user);
@@ -149,6 +150,18 @@ public class FriendRepo {
                                     }
 
                                     if (remaining.decrementAndGet() == 0) {
+                                        Comparator<FriendItem> byNewest = (a, b) ->
+                                                Long.compare(b.getRequest().getCreatedAt(), a.getRequest().getCreatedAt());
+                                        Collections.sort(incoming, byNewest);
+                                        Collections.sort(sent, byNewest);
+                                        Collections.sort(accepted, (a, b) -> {
+                                            boolean aOnline = a.getUser().isOnline();
+                                            boolean bOnline = b.getUser().isOnline();
+                                            if (aOnline != bOnline) return aOnline ? -1 : 1;
+                                            String aName = effectiveName(a).toLowerCase(Locale.ROOT);
+                                            String bName = effectiveName(b).toLowerCase(Locale.ROOT);
+                                            return aName.compareTo(bName);
+                                        });
                                         callback.onResult(incoming, sent, accepted);
                                     }
                                 });
@@ -249,5 +262,21 @@ public class FriendRepo {
         batch.commit()
                 .addOnSuccessListener(unused -> callback.onSuccess())
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    /**
+     * Hủy kết bạn: xóa 2 chiều trong cùng một WriteBatch.
+     */
+    public void unfriend(@NonNull String currentUid,
+                         @NonNull String friendUid,
+                         @NonNull CompleteCallback callback) {
+        declineOrCancelFriendRequest(currentUid, friendUid, callback);
+    }
+
+    private static String effectiveName(@NonNull FriendItem item) {
+        String nick = item.getRequest().getNickname();
+        if (nick != null && !nick.trim().isEmpty()) return nick.trim();
+        String name = item.getUser().getDisplayName();
+        return name != null ? name.trim() : "";
     }
 }

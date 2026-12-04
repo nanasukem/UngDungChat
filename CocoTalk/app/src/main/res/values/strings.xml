@@ -84,7 +84,7 @@
     <string name="profile_btn_logout">Log out</string>
     <string name="cd_back">Back</string>
 
-    <!-- Chat (Người 2 – tuần 2) -->
+    <!-- Chat -->
     <string name="chat_input_hint">Type a message…</string>
     <string name="chat_empty">No messages yet.\nSay hi!</string>
     <string name="cd_send">Send</string>
@@ -115,4 +115,59 @@
     <string name="time_yesterday">Yesterday</string>
     <string name="status_last_seen">Active %1$s</string>
     <string name="unknown_user">CocoTalk user</string>
+
+    <!-- Profile & Contacts -->
+    <string name="btn_cancel">Cancel</string>
+    <string name="contacts_action_unfriend">Unfriend</string>
+    <string name="contacts_unfriend_confirm_title">Unfriend</string>
+    <string name="contacts_unfriend_confirm_msg">Are you sure you want to remove %1$s from your friends list?</string>
+    <string name="msg_unfriend_success">Removed from friends list</string>
+    <string name="profile_section_account">Account management</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_edit_desc">Change display name and bio</string>
+    <string name="profile_change_avatar">Change profile photo</string>
+    <string name="profile_change_avatar_desc">Choose a photo from your device</string>
+    <string name="profile_phone_label">Phone number</string>
+    <string name="profile_language_label">Language</string>
+    <string name="profile_bio_empty_hint">Tap to update your bio</string>
+    <string name="profile_logout_confirm_title">Log out</string>
+    <string name="profile_logout_confirm_msg">Are you sure you want to log out of CocoTalk?</string>
+    <string name="edit_profile_title">Edit profile</string>
+    <string name="edit_profile_remove_avatar">Remove photo</string>
+    <string name="edit_profile_hint_bio">Bio (optional)</string>
+    <string name="edit_profile_btn_save">Save changes</string>
+    <string name="msg_profile_updated">Profile updated successfully</string>
+    <string name="msg_avatar_uploading">Uploading profile photo…</string>
+    <string name="msg_avatar_updated">Profile photo updated</string>
+    <string name="msg_avatar_removed">Profile photo removed</string>
+    <string name="profile_action_edit">Edit profile</string>
+    <string name="profile_action_avatar">Change photo</string>
+    <string name="profile_status_label">Status</string>
+
+    <!-- Password Auth Flow -->
+    <string name="auth_hint_password">Password</string>
+    <string name="auth_hint_new_password">New password (min 6 characters)</string>
+    <string name="auth_hint_confirm_password">Confirm password</string>
+    <string name="auth_btn_forgot_password">Forgot password?</string>
+    <string name="login_password_banner_text">Enter your phone number and password to log in to CocoTalk</string>
+    <string name="login_password_title">Log in with password</string>
+    <string name="login_password_subtitle">Use your registered phone number and password</string>
+    <string name="forgot_password_toolbar_title">Forgot password</string>
+    <string name="forgot_password_banner_text">Verify your phone number via OTP to create a new password</string>
+    <string name="forgot_password_title">Reset password</string>
+    <string name="forgot_password_subtitle">Enter your phone number to receive a 6-digit OTP verification code</string>
+    <string name="forgot_password_btn_send_otp">Send verification code</string>
+    <string name="set_password_title_register">Create password</string>
+    <string name="set_password_banner_register">Set a password so you can log in quickly next time</string>
+    <string name="set_password_subtitle_register">Create a password with at least 6 characters for your CocoTalk account</string>
+    <string name="set_password_btn_continue">Continue</string>
+    <string name="set_password_title_reset">Create new password</string>
+    <string name="set_password_banner_reset">Phone verified. Please enter a new password for your account</string>
+    <string name="set_password_subtitle_reset">Your new password must be at least 6 characters</string>
+    <string name="set_password_btn_reset">Update password</string>
+    <string name="error_password_too_short">Password must be at least 6 characters</string>
+    <string name="error_password_mismatch">Passwords do not match</string>
+    <string name="error_login_wrong_credentials">Incorrect phone number or password. Please try again.</string>
+    <string name="msg_password_created">Password created successfully</string>
+    <string name="msg_password_reset_success">Password updated successfully</string>
 </resources>

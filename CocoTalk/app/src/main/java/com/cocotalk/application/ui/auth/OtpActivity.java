@@ -12,18 +12,22 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.cocotalk.application.R;
 import com.cocotalk.application.databinding.ActivityOtpBinding;
-import com.cocotalk.application.ui.main.MainActivity;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
 
 public class OtpActivity extends AppCompatActivity {
     public static final String EXTRA_PHONE = "extra_phone";
     public static final String EXTRA_VERIFICATION_ID = "extra_verification_id";
+    public static final String EXTRA_FLOW_MODE = "extra_flow_mode";
+
+    public static final String FLOW_REGISTER = "flow_register";
+    public static final String FLOW_FORGOT_PASSWORD = "flow_forgot_password";
 
     private ActivityOtpBinding binding;
     private AuthViewModel viewModel;
     private String normalizedPhone;
     private String currentVerificationId;
+    private String flowMode;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -38,9 +42,13 @@ public class OtpActivity extends AppCompatActivity {
 
         normalizedPhone = getIntent().getStringExtra(EXTRA_PHONE);
         currentVerificationId = getIntent().getStringExtra(EXTRA_VERIFICATION_ID);
+        flowMode = getIntent().getStringExtra(EXTRA_FLOW_MODE);
 
         if (normalizedPhone == null) {
             normalizedPhone = "";
+        }
+        if (flowMode == null) {
+            flowMode = FLOW_REGISTER;
         }
 
         viewModel = new ViewModelProvider(this).get(AuthViewModel.class);
@@ -115,9 +123,13 @@ public class OtpActivity extends AppCompatActivity {
             }
         });
 
-        viewModel.getHasExistingProfile().observe(this, hasProfile -> {
-            if (hasProfile == null) return;
-            Intent intent = new Intent(this, hasProfile ? MainActivity.class : CreateProfileActivity.class);
+        // Xác thực OTP xong → chuyển sang màn hình đặt mật khẩu
+        viewModel.getOtpVerifiedUser().observe(this, user -> {
+            if (user == null) return;
+            viewModel.clearOtpVerifiedUser();
+            Intent intent = new Intent(this, SetPasswordActivity.class);
+            intent.putExtra(SetPasswordActivity.EXTRA_PHONE, normalizedPhone);
+            intent.putExtra(SetPasswordActivity.EXTRA_FLOW_MODE, flowMode);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);
             finish();

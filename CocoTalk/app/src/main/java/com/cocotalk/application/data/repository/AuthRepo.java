@@ -4,15 +4,19 @@ import android.app.Activity;
 
 import androidx.annotation.NonNull;
 
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.PhoneAuthCredential;
 import com.google.firebase.auth.PhoneAuthOptions;
 import com.google.firebase.auth.PhoneAuthProvider;
+import com.google.firebase.auth.UserInfo;
 
 import java.util.concurrent.TimeUnit;
 
 public class AuthRepo {
+    private static final String SYNTHETIC_EMAIL_DOMAIN = "@cocotalk.app";
     private final FirebaseAuth firebaseAuth;
 
     public interface AuthCallback {
@@ -20,8 +24,19 @@ public class AuthRepo {
         void onError(String message);
     }
 
+    public interface CompleteCallback {
+        void onSuccess();
+        void onError(String message);
+    }
+
     public AuthRepo() {
         this.firebaseAuth = FirebaseAuth.getInstance();
+    }
+
+    // Liên kết mật khẩu cùng UID trên Firebase
+    public static String phoneToSyntheticEmail(@NonNull String normalizedPhone) {
+        String digits = normalizedPhone.replaceAll("[^0-9]", "");
+        return digits + SYNTHETIC_EMAIL_DOMAIN;
     }
 
     public FirebaseUser getCurrentUser() {
@@ -67,6 +82,56 @@ public class AuthRepo {
                         callback.onError(error);
                     }
                 });
+    }
+
+     //Đăng nhập bằng SĐT và nhập mật khẩu.
+
+    public void signInWithPhonePassword(@NonNull String normalizedPhone,
+                                        @NonNull String password,
+                                        @NonNull AuthCallback callback) {
+        String email = phoneToSyntheticEmail(normalizedPhone);
+        firebaseAuth.signInWithEmailAndPassword(email, password)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful() && task.getResult() != null && task.getResult().getUser() != null) {
+                        callback.onSuccess(task.getResult().getUser());
+                    } else {
+                        String error = task.getException() != null
+                                ? task.getException().getMessage()
+                                : "Invalid credentials";
+                        callback.onError(error);
+                    }
+                });
+    }
+
+    // Quên mật khẩu và reset mật khẩu.
+    public void setOrUpdatePassword(@NonNull String normalizedPhone,
+                                    @NonNull String newPassword,
+                                    @NonNull CompleteCallback callback) {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+        if (user == null) {
+            callback.onError("User not authenticated");
+            return;
+        }
+
+        boolean hasPasswordProvider = false;
+        for (UserInfo info : user.getProviderData()) {
+            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                hasPasswordProvider = true;
+                break;
+            }
+        }
+
+        if (hasPasswordProvider) {
+            user.updatePassword(newPassword)
+                    .addOnSuccessListener(unused -> callback.onSuccess())
+                    .addOnFailureListener(e -> callback.onError(e.getMessage()));
+        } else {
+            String email = phoneToSyntheticEmail(normalizedPhone);
+            AuthCredential emailCred = EmailAuthProvider.getCredential(email, newPassword);
+            user.linkWithCredential(emailCred)
+                    .addOnSuccessListener(authResult -> callback.onSuccess())
+                    .addOnFailureListener(e -> callback.onError(e.getMessage()));
+        }
     }
 
     public void signOut() {

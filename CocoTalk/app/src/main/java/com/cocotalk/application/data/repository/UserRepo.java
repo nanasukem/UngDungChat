@@ -6,12 +6,16 @@ import androidx.annotation.Nullable;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.PhoneUtils;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.messaging.FirebaseMessaging;
 
+import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class UserRepo {
@@ -99,19 +103,32 @@ public class UserRepo {
         });
     }
 
-    private User parseUserSnapshot(@NonNull DocumentSnapshot snapshot) {
-        User user = null;
-        try {
-            user = snapshot.toObject(User.class);
-        } catch (Exception ignored) {
-        }
-        if (user == null) {
-            user = new User();
-        }
+    public ListenerRegistration listenUser(@NonNull String uid, @NonNull UserCallback callback) {
+        return db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(uid)
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        callback.onError(error.getMessage());
+                        return;
+                    }
+                    if (snapshot != null && snapshot.exists()) {
+                        callback.onResult(parseUserSnapshot(snapshot));
+                    } else {
+                        callback.onResult(null);
+                    }
+                });
+    }
+
+    public static User parseUserSnapshot(@NonNull DocumentSnapshot snapshot) {
+        User user = new User();
         user.setUid(snapshot.getId());
         String displayName = snapshot.getString("displayName");
         if (displayName != null) {
             user.setDisplayName(displayName);
+        }
+        String nameLower = snapshot.getString("nameLower");
+        if (nameLower != null) {
+            user.setNameLower(nameLower);
         }
         String phone = snapshot.getString("phone");
         if (phone != null) {
@@ -126,14 +143,60 @@ public class UserRepo {
             user.setBio(bio);
         }
         Boolean isOnline = snapshot.getBoolean("isOnline");
-        if (isOnline != null) {
-            user.setOnline(isOnline);
+        if (isOnline == null) {
+            isOnline = snapshot.getBoolean("online");
+        }
+        user.setOnline(isOnline != null && isOnline);
+        user.setLastSeen(extractMillis(snapshot.get("lastSeen")));
+        String fcmToken = snapshot.getString("fcmToken");
+        if (fcmToken != null) {
+            user.setFcmToken(fcmToken);
         }
         String language = snapshot.getString("language");
         if (language != null) {
             user.setLanguage(language);
         }
         return user;
+    }
+
+    private static long extractMillis(@Nullable Object value) {
+        if (value instanceof Timestamp) return ((Timestamp) value).toDate().getTime();
+        if (value instanceof Date) return ((Date) value).getTime();
+        if (value instanceof Number) return ((Number) value).longValue();
+        return 0L;
+    }
+
+    public void updateUserProfile(@NonNull String uid,
+                                  @NonNull String displayName,
+                                  @Nullable String bio,
+                                  @Nullable String avatarUrl,
+                                  @NonNull CompleteCallback callback) {
+        String trimmedName = displayName.trim();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("displayName", trimmedName);
+        updates.put("nameLower", trimmedName.toLowerCase(Locale.ROOT));
+        updates.put("bio", bio != null ? bio.trim() : "");
+        if (avatarUrl != null) {
+            updates.put("avatarUrl", avatarUrl);
+        }
+
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(uid)
+                .set(updates, SetOptions.merge())
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void updateAvatarUrl(@NonNull String uid,
+                                @NonNull String avatarUrl,
+                                @NonNull CompleteCallback callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("avatarUrl", avatarUrl);
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(uid)
+                .set(updates, SetOptions.merge())
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
     public void saveUserProfile(@NonNull User user, @NonNull CompleteCallback callback) {

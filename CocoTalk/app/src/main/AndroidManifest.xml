@@ -47,6 +47,11 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.auth.SetPasswordActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".ui.auth.CreateProfileActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -57,7 +62,13 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Màn hình Chat (Người 2) -->
+        <!-- Màn hình chỉnh sửa hồ sơ -->
+        <activity
+            android:name=".ui.profile.EditProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Màn hình Chat -->
         <activity
             android:name=".ui.chat.ChatActivity"
             android:exported="false"

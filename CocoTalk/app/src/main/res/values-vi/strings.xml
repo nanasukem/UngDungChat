@@ -84,7 +84,7 @@
     <string name="profile_btn_logout">Đăng xuất</string>
     <string name="cd_back">Quay lại</string>
 
-    <!-- Chat (Người 2 – tuần 2) -->
+    <!-- Chat -->
     <string name="chat_input_hint">Nhập tin nhắn…</string>
     <string name="chat_empty">Chưa có tin nhắn.\nGửi lời chào nhé!</string>
     <string name="cd_send">Gửi</string>
@@ -115,4 +115,59 @@
     <string name="time_yesterday">Hôm qua</string>
     <string name="status_last_seen">Hoạt động %1$s</string>
     <string name="unknown_user">Người dùng CocoTalk</string>
+
+    <!-- Trang cá nhân & Danh bạ -->
+    <string name="btn_cancel">Hủy</string>
+    <string name="contacts_action_unfriend">Hủy kết bạn</string>
+    <string name="contacts_unfriend_confirm_title">Hủy kết bạn</string>
+    <string name="contacts_unfriend_confirm_msg">Bạn có chắc chắn muốn hủy kết bạn với %1$s không?</string>
+    <string name="msg_unfriend_success">Đã hủy kết bạn</string>
+    <string name="profile_section_account">Quản lý tài khoản</string>
+    <string name="profile_edit">Chỉnh sửa hồ sơ</string>
+    <string name="profile_edit_desc">Đổi tên hiển thị, giới thiệu bản thân</string>
+    <string name="profile_change_avatar">Đổi ảnh đại diện</string>
+    <string name="profile_change_avatar_desc">Chọn ảnh từ thư viện thiết bị</string>
+    <string name="profile_phone_label">Số điện thoại</string>
+    <string name="profile_language_label">Ngôn ngữ</string>
+    <string name="profile_bio_empty_hint">Chạm để cập nhật giới thiệu</string>
+    <string name="profile_logout_confirm_title">Đăng xuất</string>
+    <string name="profile_logout_confirm_msg">Bạn có chắc chắn muốn đăng xuất khỏi CocoTalk không?</string>
+    <string name="edit_profile_title">Chỉnh sửa hồ sơ</string>
+    <string name="edit_profile_remove_avatar">Xóa ảnh</string>
+    <string name="edit_profile_hint_bio">Giới thiệu bản thân (tùy chọn)</string>
+    <string name="edit_profile_btn_save">Lưu thay đổi</string>
+    <string name="msg_profile_updated">Cập nhật hồ sơ thành công</string>
+    <string name="msg_avatar_uploading">Đang tải ảnh đại diện lên…</string>
+    <string name="msg_avatar_updated">Đã cập nhật ảnh đại diện</string>
+    <string name="msg_avatar_removed">Đã xóa ảnh đại diện</string>
+    <string name="profile_action_edit">Sửa hồ sơ</string>
+    <string name="profile_action_avatar">Đổi ảnh</string>
+    <string name="profile_status_label">Trạng thái</string>
+
+    <!-- Luồng mật khẩu & Quên mật khẩu -->
+    <string name="auth_hint_password">Mật khẩu</string>
+    <string name="auth_hint_new_password">Mật khẩu mới (tối thiểu 6 ký tự)</string>
+    <string name="auth_hint_confirm_password">Nhập lại mật khẩu</string>
+    <string name="auth_btn_forgot_password">Quên mật khẩu?</string>
+    <string name="login_password_banner_text">Vui lòng nhập số điện thoại và mật khẩu để đăng nhập CocoTalk</string>
+    <string name="login_password_title">Đăng nhập bằng mật khẩu</string>
+    <string name="login_password_subtitle">Nhập số điện thoại và mật khẩu bạn đã đăng ký</string>
+    <string name="forgot_password_toolbar_title">Quên mật khẩu</string>
+    <string name="forgot_password_banner_text">Xác thực số điện thoại qua OTP để tạo mật khẩu mới</string>
+    <string name="forgot_password_title">Đặt lại mật khẩu</string>
+    <string name="forgot_password_subtitle">Nhập số điện thoại để nhận mã xác thực OTP gồm 6 chữ số</string>
+    <string name="forgot_password_btn_send_otp">Gửi mã xác thực</string>
+    <string name="set_password_title_register">Tạo mật khẩu</string>
+    <string name="set_password_banner_register">Đặt mật khẩu để đăng nhập nhanh chóng cho những lần sau</string>
+    <string name="set_password_subtitle_register">Tạo mật khẩu tối thiểu 6 ký tự cho tài khoản CocoTalk của bạn</string>
+    <string name="set_password_btn_continue">Tiếp tục</string>
+    <string name="set_password_title_reset">Tạo mật khẩu mới</string>
+    <string name="set_password_banner_reset">Đã xác thực số điện thoại. Vui lòng nhập mật khẩu mới</string>
+    <string name="set_password_subtitle_reset">Mật khẩu mới cần có ít nhất 6 ký tự</string>
+    <string name="set_password_btn_reset">Cập nhật mật khẩu</string>
+    <string name="error_password_too_short">Mật khẩu phải có ít nhất 6 ký tự</string>
+    <string name="error_password_mismatch">Mật khẩu nhập lại không khớp</string>
+    <string name="error_login_wrong_credentials">Số điện thoại hoặc mật khẩu đăng nhập sai. Vui lòng nhập đúng.</string>
+    <string name="msg_password_created">Tạo mật khẩu thành công</string>
+    <string name="msg_password_reset_success">Đặt lại mật khẩu thành công</string>
 </resources>
