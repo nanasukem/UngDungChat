@@ -11,6 +11,7 @@ import com.cocotalk.application.data.model.Conversation;
 import com.cocotalk.application.data.model.Message;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.utils.Constants;
+import com.cocotalk.application.utils.MessageText;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -58,8 +59,11 @@ public class ChatRepo {
         /**
          * @param deliveredAt uid → thời điểm (ms) máy của người đó đã nhận tin mới nhất
          * @param typing      uid → thời điểm (ms) người đó báo "đang nhập" gần nhất
+         * @param nicknames   uid → biệt danh trong cuộc trò chuyện này
          */
-        void onMeta(@NonNull Map<String, Long> deliveredAt, @NonNull Map<String, Long> typing);
+        void onMeta(@NonNull Map<String, Long> deliveredAt,
+                    @NonNull Map<String, Long> typing,
+                    @NonNull Map<String, String> nicknames);
     }
 
     /** Coi là "đang nhập" nếu lần báo gần nhất cách đây chưa quá 10 giây (phòng khi app bị tắt đột ngột). */
@@ -176,6 +180,9 @@ public class ChatRepo {
 
             msg.put("callDuration", message.getCallDuration());
         }
+        if (Constants.MSG_TYPE_STICKER.equals(message.getType()) && message.getStickerId() != null) {
+            msg.put("stickerId", message.getStickerId());
+        }
         msg.put("seenBy", Collections.singletonList(myUid));
         msg.put("isRecalled", false);
         msg.put("isPinned", false);
@@ -191,8 +198,21 @@ public class ChatRepo {
         if (Constants.CONVERSATION_TYPE_DIRECT.equals(conversationType)) {
             conv.put("members", members); // chat 1-1: đảm bảo có danh sách thành viên khi tạo mới
         }
-        conv.put("lastMessage", preview);
+        conv.put("lastMessage", preview); // chữ dự phòng cho bản app cũ
         conv.put("lastSenderId", myUid);
+        // Dữ liệu thô để máy người xem tự dựng dòng xem trước theo ngôn ngữ của họ
+        String lastType = message.getType() != null ? message.getType() : Constants.MSG_TYPE_TEXT;
+        conv.put("lastMessageType", lastType);
+        String lastFileName = null;
+        if (Constants.MSG_TYPE_FILE.equals(lastType)
+                && message.getAttachments() != null && !message.getAttachments().isEmpty()) {
+            lastFileName = message.getAttachments().get(0).getFileName();
+        }
+        conv.put("lastFileName", lastFileName != null ? lastFileName : FieldValue.delete());
+        boolean isCall = Constants.MSG_TYPE_CALL.equals(lastType);
+        conv.put("lastCallType", isCall && message.getCallType() != null ? message.getCallType() : FieldValue.delete());
+        conv.put("lastCallStatus", isCall && message.getCallStatus() != null ? message.getCallStatus() : FieldValue.delete());
+        conv.put("lastSystem", FieldValue.delete());
         conv.put("lastMessageTime", FieldValue.serverTimestamp());
         conv.put("unreadCount", unread);
 
@@ -202,6 +222,82 @@ public class ChatRepo {
         batch.set(convRef, conv, SetOptions.merge());
         batch.set(msgRef, msg);
         batch.commit()
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) callback.onSuccess();
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) callback.onError(e.getMessage());
+                });
+    }
+
+    // ===================== THU HỒI / GHIM =====================
+
+    /**
+     * Thu hồi tin nhắn (chỉ người gửi): đánh dấu isRecalled = true, xóa nội dung (chữ, file, sticker)
+     * để người khác không còn đọc được, đồng thời bỏ ghim. Nếu đó là tin cuối cùng thì đổi luôn
+     * dòng tóm tắt ở danh sách chat thành "Tin nhắn đã được thu hồi".
+     *
+     * @param recalledPreview chữ hiện ở danh sách chat; null nếu không phải tin cuối
+     */
+    public void recallMessage(@NonNull String conversationId,
+                              @NonNull String messageId,
+                              @Nullable String recalledPreview,
+                              @Nullable CompleteCallback callback) {
+        DocumentReference convRef = conversationRef(conversationId);
+        Map<String, Object> update = new HashMap<>();
+        update.put("isRecalled", true);
+        update.put("isPinned", false);
+        update.put("text", "");
+        update.put("attachments", new ArrayList<>());
+        update.put("stickerId", FieldValue.delete());
+        update.put("recalledAt", FieldValue.serverTimestamp());
+
+        WriteBatch batch = db.batch();
+        batch.update(convRef.collection(Constants.KEY_SUBCOLLECTION_MESSAGES).document(messageId), update);
+        if (recalledPreview != null) {
+            batch.update(convRef,
+                    "lastMessage", recalledPreview, // chữ dự phòng cho bản app cũ
+                    "lastMessageType", MessageText.TYPE_RECALLED);
+        }
+        batch.commit()
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) callback.onSuccess();
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) callback.onError(e.getMessage());
+                });
+    }
+
+    /** Ghim / bỏ ghim một tin nhắn (mọi thành viên đều thấy thanh "Tin nhắn đã ghim"). */
+    public void setMessagePinned(@NonNull String conversationId,
+                                 @NonNull String messageId,
+                                 boolean pinned,
+                                 @Nullable CompleteCallback callback) {
+        Map<String, Object> update = new HashMap<>();
+        update.put("isPinned", pinned);
+        update.put("pinnedAt", pinned ? FieldValue.serverTimestamp() : FieldValue.delete());
+        conversationRef(conversationId)
+                .collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
+                .document(messageId)
+                .update(update)
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) callback.onSuccess();
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) callback.onError(e.getMessage());
+                });
+    }
+
+    /**
+     * Ghim / bỏ ghim cuộc trò chuyện cho riêng mình: thêm / xóa uid trong pinnedBy.
+     * Danh sách chat đưa các cuộc trò chuyện mình đã ghim lên đầu.
+     */
+    public void setConversationPinned(@NonNull String conversationId,
+                                      @NonNull String myUid,
+                                      boolean pinned,
+                                      @Nullable CompleteCallback callback) {
+        conversationRef(conversationId)
+                .update("pinnedBy", pinned ? FieldValue.arrayUnion(myUid) : FieldValue.arrayRemove(myUid))
                 .addOnSuccessListener(unused -> {
                     if (callback != null) callback.onSuccess();
                 })
@@ -236,16 +332,17 @@ public class ChatRepo {
     }
 
     /**
-     * Lắng nghe deliveredAt + typing của một cuộc trò chuyện –
-     * màn hình Chat dùng để hiện "Đã nhận" và bong bóng "đang nhập".
+     * Lắng nghe deliveredAt + typing + nicknames của một cuộc trò chuyện –
+     * màn hình Chat dùng để hiện "Đã nhận", bong bóng "đang nhập" và biệt danh.
      */
     public ListenerRegistration listenMeta(@NonNull String conversationId,
                                            @NonNull MetaListener listener) {
         return conversationRef(conversationId).addSnapshotListener((doc, error) -> {
             if (error == null && doc != null && doc.exists()) {
-                listener.onMeta(timeMap(doc, "deliveredAt"), timeMap(doc, "typing"));
+                listener.onMeta(timeMap(doc, "deliveredAt"), timeMap(doc, "typing"),
+                        stringMap(doc, "nicknames"));
             } else {
-                listener.onMeta(new HashMap<>(), new HashMap<>());
+                listener.onMeta(new HashMap<>(), new HashMap<>(), new HashMap<>());
             }
         });
     }
@@ -272,6 +369,20 @@ public class ChatRepo {
     }
 
     /** Đọc một map uid → Timestamp trong document thành uid → mili-giây. */
+    /** Đọc một map uid → chữ (VD nicknames); bỏ các giá trị rỗng. */
+    public static Map<String, String> stringMap(@NonNull DocumentSnapshot doc, @NonNull String field) {
+        Map<String, String> out = new HashMap<>();
+        Object raw = doc.get(field);
+        if (raw instanceof Map) {
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
+                if (e.getKey() == null || e.getValue() == null) continue;
+                String value = e.getValue().toString().trim();
+                if (!value.isEmpty()) out.put(e.getKey().toString(), value);
+            }
+        }
+        return out;
+    }
+
     private static Map<String, Long> timeMap(@NonNull DocumentSnapshot doc, @NonNull String field) {
         Map<String, Long> out = new HashMap<>();
         Object raw = doc.get(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE);
@@ -294,6 +405,7 @@ public class ChatRepo {
         int count = 0;
         for (Message m : messages) {
             if (m.getMessageId() == null || myUid.equals(m.getSenderId())) continue;
+            if (Constants.MSG_TYPE_SYSTEM.equals(m.getType())) continue; // tin hệ thống của nhóm
             if (m.getSeenBy() != null && m.getSeenBy().contains(myUid)) continue;
             batch.update(conversationRef(conversationId)
                             .collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
@@ -332,60 +444,8 @@ public class ChatRepo {
 
     /** Chữ hiển thị ở danh sách chat cho từng loại tin. */
     public static String previewFor(@NonNull Context context, @NonNull Message m) {
-        String type = m.getType() != null ? m.getType() : Constants.MSG_TYPE_TEXT;
-        switch (type) {
-            case Constants.MSG_TYPE_IMAGE:
-                return context.getString(R.string.preview_image);
-            case Constants.MSG_TYPE_VIDEO:
-                return context.getString(R.string.preview_video);
-            case Constants.MSG_TYPE_FILE: {
-                String name = "";
-                if (m.getAttachments() != null && !m.getAttachments().isEmpty()
-                        && m.getAttachments().get(0).getFileName() != null) {
-                    name = m.getAttachments().get(0).getFileName();
-                }
-                return context.getString(R.string.preview_file, name).trim();
-            }
-            case Constants.MSG_TYPE_AUDIO:
-                return context.getString(R.string.preview_audio);
-            case Constants.MSG_TYPE_CALL: {
-
-                String callType = m.getCallType() != null
-                        ? m.getCallType()
-                        : m.getText();
-
-                boolean isVideo =
-                        Constants.CALL_TYPE_VIDEO.equals(callType);
-
-                String preview = isVideo
-                        ? context.getString(R.string.preview_call_video)
-                        : context.getString(R.string.preview_call_voice);
-
-                String status = m.getCallStatus();
-
-                if (Constants.CALL_STATUS_MISSED.equals(status)) {
-
-                    return preview + " - Cuộc gọi nhỡ";
-
-                } else if (Constants.CALL_STATUS_DECLINED.equals(status)) {
-
-                    return preview + " - Đã từ chối";
-
-                } else if (Constants.CALL_STATUS_CANCELLED.equals(status)) {
-
-                    return preview + " - Đã hủy";
-                } else if (Constants.CALL_STATUS_BUSY.equals(status)) {
-
-                    return preview + " - Đang bận";
-                }
-
-                return preview;
-            }
-            case Constants.MSG_TYPE_LOCATION:
-                return context.getString(R.string.preview_location);
-            default:
-                return m.getText() != null ? m.getText() : "";
-        }
+        // Dựng theo ngôn ngữ máy hiện tại; câu chữ nằm trong MessageText / strings.xml
+        return MessageText.previewFor(context, m);
     }
 
     /** Đổi Timestamp / Long / Date của Firestore sang mili-giây. */
@@ -408,6 +468,18 @@ public class ChatRepo {
         c.setGroupAvatar(doc.getString("groupAvatar"));
         c.setLastMessage(doc.getString("lastMessage"));
         c.setLastSenderId(doc.getString("lastSenderId"));
+        c.setLastMessageType(doc.getString("lastMessageType"));
+        c.setLastFileName(doc.getString("lastFileName"));
+        c.setLastCallType(doc.getString("lastCallType"));
+        c.setLastCallStatus(doc.getString("lastCallStatus"));
+        Object lastSystem = doc.get("lastSystem");
+        if (lastSystem instanceof Map) {
+            Map<String, Object> sys = new HashMap<>();
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) lastSystem).entrySet()) {
+                if (e.getKey() != null) sys.put(e.getKey().toString(), e.getValue());
+            }
+            c.setLastSystem(sys);
+        }
         c.setLastMessageTime(toMillis(doc.get("lastMessageTime", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)));
         Map<String, Integer> unread = new HashMap<>();
         Object raw = doc.get("unreadCount");
@@ -420,6 +492,7 @@ public class ChatRepo {
         }
         c.setUnreadCount(unread);
         c.setTyping(timeMap(doc, "typing"));
+        c.setNicknames(stringMap(doc, "nicknames"));
         return c;
     }
 
@@ -432,6 +505,12 @@ public class ChatRepo {
         m.setType(type != null ? type : Constants.MSG_TYPE_TEXT);
         m.setText(doc.getString("text"));
         m.setCallType(doc.getString("callType"));
+        m.setStickerId(doc.getString("stickerId"));
+        m.setSystemAction(doc.getString("systemAction"));
+        m.setActorName(doc.getString("actorName"));
+        m.setTargetNames(toStringList(doc.get("targetNames")));
+        m.setSystemGroupName(doc.getString("systemGroupName"));
+        m.setSystemNickname(doc.getString("systemNickname"));
         m.setCallStatus(doc.getString("callStatus"));
         Long callDuration = doc.getLong("callDuration");
         m.setCallDuration(callDuration != null ? callDuration : 0L);

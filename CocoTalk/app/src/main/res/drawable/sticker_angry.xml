@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sticker CocoTalk tự vẽ (vector) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <path
+        android:fillColor="#FF8A65"
+        android:pathData="M12,64 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z"
+        android:strokeColor="#E64A19"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,40 L54,50"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M98,40 L74,50"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#4E342E"
+        android:pathData="M37,60 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+    <path
+        android:fillColor="#4E342E"
+        android:pathData="M77,60 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M44,94 Q64,80 84,94"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+</vector>

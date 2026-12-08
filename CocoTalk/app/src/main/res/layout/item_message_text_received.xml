@@ -95,4 +95,16 @@
                 tools:text="13:04" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Avatar nhỏ của những người đã xem tới tin này (kiểu Messenger, MessageAdapter.bindSeenHeads) -->
+    <LinearLayout
+        android:id="@+id/seenHeads"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="3dp"
+        android:layout_marginEnd="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone" />
 </LinearLayout>

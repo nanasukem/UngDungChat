@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitCenter"
-        android:contentDescription="Ảnh toàn màn hình"
+        android:contentDescription="@string/cd_fullscreen_image"
         android:visibility="gone" />
 
     <VideoView
@@ -43,7 +43,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@android:drawable/ic_menu_close_clear_cancel"
             android:tint="#FFFFFF"
-            android:contentDescription="Đóng" />
+            android:contentDescription="@string/action_close" />
 
         <TextView
             android:id="@+id/tvMediaName"
@@ -62,7 +62,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@android:drawable/stat_sys_download"
             android:tint="#FFFFFF"
-            android:contentDescription="Tải xuống" />
+            android:contentDescription="@string/media_download" />
 
     </LinearLayout>
 

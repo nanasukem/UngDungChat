@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.cocotalk.application.data.repository.UserRepo;
+import com.cocotalk.application.notification.MessageNotifier;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
@@ -25,6 +26,25 @@ public class CocoTalkApp extends Application {
         instance = this;
         FirebaseApp.initializeApp(this);
         registerActivityLifecycleCallbacks(new PresenceTracker());
+        startMessageNotifications();
+    }
+
+    /**
+     * Thông báo tin nhắn: đăng nhập → bắt đầu lắng nghe tin mới (và cập nhật fcmToken);
+     * đăng xuất → dừng. Listener sống cùng tiến trình app nên vẫn báo khi app chạy nền.
+     */
+    private void startMessageNotifications() {
+        MessageNotifier.createChannel(this);
+        FirebaseAuth.getInstance().addAuthStateListener(auth -> {
+            FirebaseUser user = auth.getCurrentUser();
+            MessageNotifier notifier = MessageNotifier.get(this);
+            if (user != null) {
+                notifier.start(user.getUid());
+                new UserRepo().refreshFcmToken(user.getUid());
+            } else {
+                notifier.stop();
+            }
+        });
     }
 
     @Override

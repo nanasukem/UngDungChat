@@ -2,6 +2,8 @@ package com.cocotalk.application;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.cloudinary.android.MediaManager;
 import com.cloudinary.android.callback.ErrorInfo;
@@ -9,6 +11,7 @@ import com.cloudinary.android.callback.UploadCallback;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class CloudinaryManager {
 
@@ -17,6 +20,11 @@ public class CloudinaryManager {
 
     private static final String UPLOAD_PRESET =
             "CocoTalk_unsigned";
+
+    /** Quá thời gian này mà upload chưa bắt đầu (mất mạng: Cloudinary chỉ xếp hàng chờ mạng) → báo lỗi. */
+    private static final long UPLOAD_TIMEOUT_MS = 30_000;
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static boolean initialized = false;
 
@@ -55,7 +63,11 @@ public class CloudinaryManager {
             UploadListener listener
     ) {
 
-        MediaManager.get()
+        // Mỗi lần upload chỉ báo kết quả đúng 1 lần (onReschedule rồi cancel có thể gọi thêm onError)
+        AtomicBoolean finished = new AtomicBoolean(false);
+        AtomicBoolean started = new AtomicBoolean(false);
+
+        String requestId = MediaManager.get()
                 .upload(uri)
                 .unsigned(UPLOAD_PRESET)
                 .option("resource_type", resourceType)
@@ -63,6 +75,7 @@ public class CloudinaryManager {
 
                     @Override
                     public void onStart(String requestId) {
+                        started.set(true);
                     }
 
                     @Override
@@ -79,6 +92,8 @@ public class CloudinaryManager {
                             Map resultData
                     ) {
 
+                        if (!finished.compareAndSet(false, true)) return;
+
                         Object url =
                                 resultData.get("secure_url");
 
@@ -86,7 +101,7 @@ public class CloudinaryManager {
                             listener.onSuccess(url.toString());
                         } else {
                             listener.onError(
-                                    "Không nhận được URL"
+                                    "secure_url missing"
                             );
                         }
                     }
@@ -97,8 +112,9 @@ public class CloudinaryManager {
                             ErrorInfo error
                     ) {
 
+                        if (!finished.compareAndSet(false, true)) return;
                         listener.onError(
-                                error.getDescription()
+                                error != null ? error.getDescription() : "Upload failed"
                         );
                     }
 
@@ -107,10 +123,31 @@ public class CloudinaryManager {
                             String requestId,
                             ErrorInfo error
                     ) {
+                        // Mạng chập chờn → Cloudinary tự hẹn upload lại sau và KHÔNG gọi callback nữa,
+                        // làm vòng xoay chạy mãi. Hủy luôn và báo lỗi để người dùng thử lại.
+                        try {
+                            MediaManager.get().cancelRequest(requestId);
+                        } catch (Exception ignored) {
+                        }
+                        if (!finished.compareAndSet(false, true)) return;
+                        String reason = error != null ? error.getDescription() : null;
+                        listener.onError(reason != null && !reason.isEmpty()
+                                ? reason
+                                : "Network error, please try again");
                     }
 
                 })
                 .dispatch();
+
+        // Chỉ hết hạn khi upload CHƯA bắt đầu (mất mạng); đang upload video lớn thì cứ để chạy tiếp
+        MAIN.postDelayed(() -> {
+            if (started.get() || !finished.compareAndSet(false, true)) return;
+            try {
+                MediaManager.get().cancelRequest(requestId);
+            } catch (Exception ignored) {
+            }
+            listener.onError("Upload timed out. Check your network and try again");
+        }, UPLOAD_TIMEOUT_MS);
     }
     public static void uploadImage(
             Uri uri,

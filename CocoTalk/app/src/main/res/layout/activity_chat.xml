@@ -120,11 +120,81 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
 
         </FrameLayout>
+
+        <!-- Chat nhóm: mở màn hình Thông tin nhóm (ẩn ở chat 1-1) -->
+        <ImageButton
+            android:id="@+id/btnGroupInfo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_group_info"
+            android:src="@drawable/ic_info"
+            android:visibility="gone"
+            app:tint="?attr/colorOnSurfaceVariant"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <com.google.android.material.divider.MaterialDivider
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
+
+    <!-- ===== Thanh tin nhắn đã ghim (ẩn khi chưa ghim tin nào) ===== -->
+    <LinearLayout
+        android:id="@+id/pinnedBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:foreground="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingVertical="6dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="@string/pinned_message_title"
+            android:src="@drawable/ic_pin"
+            app:tint="?attr/colorPrimary" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvPinnedTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/pinned_message_title"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
+                android:textColor="?attr/colorPrimary" />
+
+            <TextView
+                android:id="@+id/tvPinnedText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurface"
+                tools:text="Nhớ nộp bài trước thứ 6 nha" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnUnpin"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_unpin_message"
+            android:src="@drawable/ic_close"
+            app:tint="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
 
     <!-- ===== Danh sách tin nhắn ===== -->
     <FrameLayout
@@ -204,11 +274,22 @@
             android:textColor="?attr/colorOnSurface"
             android:textColorHint="?attr/colorOnSurfaceVariant" />
 
+        <!-- Mở / đóng bảng sticker -->
+        <ImageButton
+            android:id="@+id/btnSticker"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_sticker_panel"
+            android:src="@drawable/ic_sticker"
+            app:tint="?attr/colorPrimary" />
+
         <ImageButton
             android:id="@+id/btnSend"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="4dp"
             android:layout_marginEnd="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/cd_like"
@@ -217,5 +298,16 @@
             android:src="@drawable/ic_thumb_up"
             app:tint="?attr/colorPrimary" />
     </LinearLayout>
+
+    <!-- ===== Bảng chọn sticker (bấm nút mặt cười để hiện) ===== -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvStickers"
+        android:layout_width="match_parent"
+        android:layout_height="240dp"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:clipToPadding="false"
+        android:padding="8dp"
+        android:visibility="gone"
+        tools:visibility="visible" />
 
 </LinearLayout>

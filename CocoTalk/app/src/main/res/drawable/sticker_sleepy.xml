@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sticker CocoTalk tự vẽ (vector) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M12,64 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z"
+        android:strokeColor="#F9A825"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,58 Q44,66 54,58"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M74,58 Q84,66 94,58"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56,88 Q64,94 72,88"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M90,10 L106,10 L90,26 L106,26"
+        android:strokeColor="#5C6BC0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M110,2 L120,2 L110,12 L120,12"
+        android:strokeColor="#5C6BC0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4" />
+</vector>

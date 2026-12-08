@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sticker CocoTalk tự vẽ (vector) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M12,64 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z"
+        android:strokeColor="#F9A825"
+        android:strokeWidth="4" />
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M44.0,66.6 C44.0,66.6 27.2,55.4 27.2,45.6 C27.2,40.0 31.4,37.2 35.6,37.2 C39.8,37.2 42.6,40.0 44.0,42.8 C45.4,40.0 48.2,37.2 52.4,37.2 C56.6,37.2 60.8,40.0 60.8,45.6 C60.8,55.4 44.0,66.6 44.0,66.6 Z" />
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M84.0,66.6 C84.0,66.6 67.2,55.4 67.2,45.6 C67.2,40.0 71.4,37.2 75.6,37.2 C79.8,37.2 82.6,40.0 84.0,42.8 C85.4,40.0 88.2,37.2 92.4,37.2 C96.6,37.2 100.8,40.0 100.8,45.6 C100.8,55.4 84.0,66.6 84.0,66.6 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,82 Q64,100 86,82"
+        android:strokeColor="#4E342E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6" />
+</vector>

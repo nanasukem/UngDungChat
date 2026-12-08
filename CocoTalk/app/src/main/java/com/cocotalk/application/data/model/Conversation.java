@@ -15,8 +15,16 @@ public class Conversation {
     private String lastMessage;
     private String lastSenderId;
     private long lastMessageTime;
+    // Dữ liệu thô của tin cuối để mỗi máy tự dựng dòng xem trước theo ngôn ngữ (xem MessageText)
+    private String lastMessageType;       // text / image / ... / system / recalled; null = dữ liệu cũ
+    private String lastFileName;
+    private String lastCallType;
+    private String lastCallStatus;
+    private Map<String, Object> lastSystem; // {action, actorName, targetNames, groupName}
     private Map<String, Integer> unreadCount;
     private List<String> pinnedBy;
+    // Biệt danh trong cuộc trò chuyện này: uid → biệt danh (ai trong cuộc chat cũng thấy)
+    private Map<String, String> nicknames = new HashMap<>();
     // uid → thời điểm (ms) người đó báo "đang nhập" gần nhất (chỉ đọc, do ChatRepo điền)
     private Map<String, Long> typing = new HashMap<>();
 
@@ -65,11 +73,38 @@ public class Conversation {
     public long getLastMessageTime() { return lastMessageTime; }
     public void setLastMessageTime(long lastMessageTime) { this.lastMessageTime = lastMessageTime; }
 
+    public String getLastMessageType() { return lastMessageType; }
+    public void setLastMessageType(String lastMessageType) { this.lastMessageType = lastMessageType; }
+
+    public String getLastFileName() { return lastFileName; }
+    public void setLastFileName(String lastFileName) { this.lastFileName = lastFileName; }
+
+    public String getLastCallType() { return lastCallType; }
+    public void setLastCallType(String lastCallType) { this.lastCallType = lastCallType; }
+
+    public String getLastCallStatus() { return lastCallStatus; }
+    public void setLastCallStatus(String lastCallStatus) { this.lastCallStatus = lastCallStatus; }
+
+    public Map<String, Object> getLastSystem() { return lastSystem; }
+    public void setLastSystem(Map<String, Object> lastSystem) { this.lastSystem = lastSystem; }
+
     public Map<String, Integer> getUnreadCount() { return unreadCount; }
     public void setUnreadCount(Map<String, Integer> unreadCount) { this.unreadCount = unreadCount; }
 
     public List<String> getPinnedBy() { return pinnedBy; }
     public void setPinnedBy(List<String> pinnedBy) { this.pinnedBy = pinnedBy; }
+
+    public Map<String, String> getNicknames() { return nicknames; }
+    public void setNicknames(Map<String, String> nicknames) {
+        this.nicknames = nicknames != null ? nicknames : new HashMap<>();
+    }
+
+    /** Biệt danh của một thành viên; null nếu chưa đặt. */
+    public String nicknameOf(String uid) {
+        if (uid == null || nicknames == null) return null;
+        String nick = nicknames.get(uid);
+        return nick != null && !nick.trim().isEmpty() ? nick : null;
+    }
 
     public Map<String, Long> getTyping() { return typing; }
     public void setTyping(Map<String, Long> typing) { this.typing = typing; }

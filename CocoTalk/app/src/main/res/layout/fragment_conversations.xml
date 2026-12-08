@@ -6,6 +6,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
@@ -19,25 +21,71 @@
         app:title="@string/title_conversations"
         app:titleTextAppearance="?attr/textAppearanceTitleLarge" />
 
-    <!-- Thanh tìm kiếm (bấm vào để mở màn hình tìm kiếm) -->
-    <TextView
+    <!-- Thanh tìm kiếm: gõ để lọc danh sách theo tên bạn bè, tên nhóm hoặc tin nhắn cuối -->
+    <EditText
         android:id="@+id/searchBar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="4dp"
         android:layout_marginBottom="8dp"
+        android:autofillHints=""
         android:background="@drawable/bg_search_bar"
-        android:clickable="true"
         android:drawablePadding="16dp"
         app:drawableTint="?attr/colorOnSurfaceVariant"
-        android:focusable="true"
         android:gravity="center_vertical"
+        android:hint="@string/search_hint_conversations"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:maxLines="1"
         android:paddingHorizontal="16dp"
-        android:text="@string/search_hint_conversations"
         android:textAppearance="?attr/textAppearanceBodyLarge"
-        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textColor="?attr/colorOnSurface"
+        android:textColorHint="?attr/colorOnSurfaceVariant"
         app:drawableStartCompat="@drawable/ic_search" />
+
+    <!-- Hiện khi đang bật bộ lọc: tóm tắt bộ lọc + nút "Bỏ lọc" -->
+    <LinearLayout
+        android:id="@+id/filterBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_filter_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_filter"
+            app:tint="?attr/colorOnSecondaryContainer" />
+
+        <TextView
+            android:id="@+id/tvFilterSummary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            tools:text="Đang lọc: Chưa đọc · HỌC" />
+
+        <Button
+            android:id="@+id/btnClearFilter"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="40dp"
+            android:text="@string/filter_clear" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -69,6 +117,22 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             app:drawableTopCompat="@drawable/ic_chat"
             tools:visibility="gone" />
+
+        <!-- Hiện khi đang tìm kiếm mà không có cuộc trò chuyện nào khớp -->
+        <TextView
+            android:id="@+id/tvNoResult"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:drawablePadding="12dp"
+            app:drawableTint="?attr/colorOutline"
+            android:gravity="center"
+            android:padding="24dp"
+            android:text="@string/search_no_result"
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone"
+            app:drawableTopCompat="@drawable/ic_search" />
     </FrameLayout>
 
 </LinearLayout>

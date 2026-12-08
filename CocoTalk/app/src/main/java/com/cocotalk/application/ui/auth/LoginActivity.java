@@ -173,17 +173,24 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void showLanguagePicker() {
-        String[] languages = {"Tiếng Việt", "English"};
+        String[] languages = {getString(R.string.lang_system), "Tiếng Việt", "English"};
+        String[] codes = {LocaleHelper.LANG_SYSTEM, LocaleHelper.LANG_VI, LocaleHelper.LANG_EN};
         String currentLang = LocaleHelper.getLanguage(this);
+        int checked = 0;
+        for (int i = 0; i < codes.length; i++) {
+            if (codes[i].equals(currentLang)) checked = i;
+        }
 
         new AlertDialog.Builder(this)
-                .setItems(languages, (dialog, which) -> {
-                    String selectedCode = (which == 1) ? "en" : "vi";
-                    if (!selectedCode.equals(currentLang)) {
-                        LocaleHelper.setLocale(this, selectedCode);
+                .setTitle(R.string.profile_language_label)
+                .setSingleChoiceItems(languages, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (!codes[which].equals(currentLang)) {
+                        LocaleHelper.changeLanguage(this, codes[which]);
                         recreate();
                     }
                 })
+                .setNegativeButton(R.string.btn_cancel, null)
                 .show();
     }
 

@@ -20,12 +20,19 @@ import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 
+import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.Attachment;
 import com.cocotalk.application.databinding.ActivityMediaViewerBinding;
 import com.cocotalk.application.utils.Constants;
+import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.MediaFileUtils;
 
 public class MediaViewerActivity extends AppCompatActivity {
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase));
+    }
 
     private ActivityMediaViewerBinding binding;
 
@@ -88,7 +95,7 @@ public class MediaViewerActivity extends AppCompatActivity {
 
             Toast.makeText(
                     this,
-                    "Không tìm thấy nội dung",
+                    R.string.media_not_found,
                     Toast.LENGTH_SHORT
             ).show();
 
@@ -146,7 +153,7 @@ public class MediaViewerActivity extends AppCompatActivity {
 
                         Toast.makeText(
                                 MediaViewerActivity.this,
-                                "Không thể tải ảnh",
+                                R.string.media_image_load_failed,
                                 Toast.LENGTH_SHORT
                         ).show();
 
@@ -209,7 +216,7 @@ public class MediaViewerActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             this,
-                            "Không thể phát video",
+                            R.string.media_video_play_failed,
                             Toast.LENGTH_LONG
                     ).show();
 

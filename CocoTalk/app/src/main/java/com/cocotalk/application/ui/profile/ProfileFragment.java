@@ -23,6 +23,7 @@ import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.databinding.FragmentProfileBinding;
 import com.cocotalk.application.ui.auth.LoginActivity;
 import com.cocotalk.application.utils.AvatarUtils;
+import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseUser;
@@ -105,11 +106,7 @@ public class ProfileFragment extends Fragment {
         binding.avatarContainer.setOnClickListener(v -> showAvatarOptions());
         binding.actionChangeAvatar.setOnClickListener(v -> showAvatarOptions());
 
-        binding.rowLanguage.setOnClickListener(v -> {
-            if (getContext() != null) {
-                Toast.makeText(getContext(), R.string.msg_coming_soon, Toast.LENGTH_SHORT).show();
-            }
-        });
+        binding.rowLanguage.setOnClickListener(v -> showLanguagePicker());
 
         binding.actionLogout.setOnClickListener(v -> confirmLogout());
     }
@@ -219,6 +216,29 @@ public class ProfileFragment extends Fragment {
         if (getContext() == null) return;
         Intent intent = new Intent(requireContext(), EditProfileActivity.class);
         startActivity(intent);
+    }
+
+    /** Chọn ngôn ngữ ngay trong app (giống nút ngôn ngữ ở màn hình đăng nhập). */
+    private void showLanguagePicker() {
+        if (getContext() == null) return;
+        String[] languages = {getString(R.string.lang_system), "Tiếng Việt", "English"};
+        String[] codes = {LocaleHelper.LANG_SYSTEM, LocaleHelper.LANG_VI, LocaleHelper.LANG_EN};
+        String current = LocaleHelper.getLanguage(requireContext());
+        int checked = 0;
+        for (int i = 0; i < codes.length; i++) {
+            if (codes[i].equals(current)) checked = i;
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.profile_language_label)
+                .setSingleChoiceItems(languages, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (!codes[which].equals(current)) {
+                        LocaleHelper.changeLanguage(requireContext(), codes[which]);
+                        requireActivity().recreate();
+                    }
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
     }
 
     private void confirmLogout() {

@@ -9,6 +9,8 @@ import android.os.Environment;
 import android.webkit.MimeTypeMap;
 import android.widget.Toast;
 
+import com.cocotalk.application.R;
+
 import androidx.appcompat.app.AlertDialog;
 
 import com.cocotalk.application.data.model.Attachment;
@@ -97,7 +99,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Đường dẫn file không hợp lệ",
+                    R.string.file_invalid_url,
                     Toast.LENGTH_SHORT
             ).show();
 
@@ -116,7 +118,7 @@ public final class MediaFileUtils {
 
             request.setTitle(name);
 
-            request.setDescription("Đang tải từ CocoTalk");
+            request.setDescription(context.getString(R.string.file_download_notification_desc));
 
             request.setMimeType(
                     resolveMimeType(name, mimeType)
@@ -150,7 +152,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Đang tải file. Mở thông báo khi tải xong.",
+                    R.string.file_download_started,
                     Toast.LENGTH_LONG
             ).show();
 
@@ -158,7 +160,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Không thể tải file: " + e.getMessage(),
+                    context.getString(R.string.file_download_failed, e.getMessage()),
                     Toast.LENGTH_LONG
             ).show();
         }
@@ -175,7 +177,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Không tìm thấy file",
+                    R.string.file_not_found,
                     Toast.LENGTH_SHORT
             ).show();
 
@@ -187,16 +189,16 @@ public final class MediaFileUtils {
         new AlertDialog.Builder(context)
                 .setTitle(name)
                 .setMessage(
-                        "Dung lượng: "
-                                + formatFileSize(
-                                attachment.getFileSize()
+                        context.getString(
+                                R.string.file_size_format,
+                                formatFileSize(attachment.getFileSize())
                         )
                 )
                 .setItems(
                         new String[]{
-                                "Mở đường dẫn file",
-                                "Tải file xuống",
-                                "Mở danh sách file đã tải"
+                                context.getString(R.string.file_action_open_link),
+                                context.getString(R.string.file_action_download),
+                                context.getString(R.string.file_action_open_downloads)
                         },
                         (dialog, which) -> {
 
@@ -222,7 +224,7 @@ public final class MediaFileUtils {
                             }
                         }
                 )
-                .setNegativeButton("Đóng", null)
+                .setNegativeButton(R.string.action_close, null)
                 .show();
     }
 
@@ -244,7 +246,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Không có ứng dụng mở đường dẫn này",
+                    R.string.file_no_app_to_open,
                     Toast.LENGTH_SHORT
             ).show();
         }
@@ -264,7 +266,7 @@ public final class MediaFileUtils {
 
             Toast.makeText(
                     context,
-                    "Hãy mở thông báo tải xuống",
+                    R.string.file_open_download_notification,
                     Toast.LENGTH_SHORT
             ).show();
         }
@@ -273,7 +275,7 @@ public final class MediaFileUtils {
     public static String formatFileSize(long bytes) {
 
         if (bytes <= 0) {
-            return "Không xác định";
+            return "—"; // không rõ dung lượng
         }
 
         if (bytes < 1024) {

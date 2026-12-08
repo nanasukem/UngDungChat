@@ -74,6 +74,21 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Chat nhóm: tạo nhóm / thêm thành viên và thông tin nhóm -->
+        <activity
+            android:name=".ui.group.CreateGroupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.group.GroupInfoActivity"
+            android:exported="false" />
+
+        <!-- Quản lý thẻ phân loại cuộc trò chuyện -->
+        <activity
+            android:name=".ui.labels.ManageLabelsActivity"
+            android:exported="false" />
+
         <!-- Màn hình chính 3 tab -->
         <activity
             android:name=".ui.main.MainActivity"
@@ -83,6 +98,19 @@
             android:name=".ui.chat.MediaViewerActivity"
             android:exported="false"
             android:theme="@style/Theme.AppCompat.NoActionBar" />
+
+        <!-- Nhận thông báo đẩy FCM (khi có Cloud Function gửi) -->
+        <service
+            android:name=".notification.CocoTalkMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="messages" />
     </application>
 
 </manifest>

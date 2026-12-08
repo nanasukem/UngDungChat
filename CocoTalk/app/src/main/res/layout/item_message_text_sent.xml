@@ -54,32 +54,17 @@
             tools:text="Đã gửi"
             tools:visibility="visible" />
 
-        <!-- Avatar nhỏ của người đã xem (thay cho chữ "Đã xem") -->
-        <FrameLayout
-            android:id="@+id/seenAvatarContainer"
-            android:layout_width="14dp"
-            android:layout_height="14dp"
-            android:layout_marginTop="3dp"
-            android:layout_marginEnd="2dp"
-            android:contentDescription="@string/message_seen"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/tvSeenInitial"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_avatar_circle"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:textSize="7sp"
-                android:textStyle="bold"
-                tools:text="Đ" />
-
-            <de.hdodenhof.circleimageview.CircleImageView
-                android:id="@+id/imgSeenAvatar"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="gone" />
-        </FrameLayout>
     </LinearLayout>
+
+    <!-- Avatar nhỏ của những người đã xem tới tin này (kiểu Messenger, MessageAdapter.bindSeenHeads) -->
+    <LinearLayout
+        android:id="@+id/seenHeads"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="3dp"
+        android:layout_marginEnd="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone" />
 </LinearLayout>

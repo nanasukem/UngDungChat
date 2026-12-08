@@ -19,6 +19,14 @@ public class Message {
     private String callType;
     private String callStatus;
     private long callDuration;
+    // Tin sticker: id sticker có sẵn trong app (xem StickerCatalog)
+    private String stickerId;
+    // Tin hệ thống của nhóm: lưu dữ liệu thô, máy người xem tự dựng câu theo ngôn ngữ (xem MessageText)
+    private String systemAction;     // create / add / remove / leave / rename / avatar / nickname
+    private String actorName;        // người thực hiện
+    private List<String> targetNames; // người được thêm / bị xóa
+    private String systemGroupName;  // tên nhóm (khi tạo / đổi tên)
+    private String systemNickname;   // biệt danh mới (khi đặt biệt danh; rỗng = gỡ biệt danh)
 
     public Message() {
         this.attachments = new ArrayList<>();
@@ -93,4 +101,22 @@ public class Message {
     public void setCallDuration(long callDuration) {
         this.callDuration = callDuration;
     }
+
+    public String getStickerId() { return stickerId; }
+    public void setStickerId(String stickerId) { this.stickerId = stickerId; }
+
+    public String getSystemAction() { return systemAction; }
+    public void setSystemAction(String systemAction) { this.systemAction = systemAction; }
+
+    public String getActorName() { return actorName; }
+    public void setActorName(String actorName) { this.actorName = actorName; }
+
+    public List<String> getTargetNames() { return targetNames; }
+    public void setTargetNames(List<String> targetNames) { this.targetNames = targetNames; }
+
+    public String getSystemGroupName() { return systemGroupName; }
+    public void setSystemGroupName(String systemGroupName) { this.systemGroupName = systemGroupName; }
+
+    public String getSystemNickname() { return systemNickname; }
+    public void setSystemNickname(String systemNickname) { this.systemNickname = systemNickname; }
 }

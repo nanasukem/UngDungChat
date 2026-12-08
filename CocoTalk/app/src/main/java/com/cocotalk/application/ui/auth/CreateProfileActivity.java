@@ -97,7 +97,7 @@ public class CreateProfileActivity extends AppCompatActivity {
         }
         binding.tilName.setError(null);
 
-        String lang = LocaleHelper.getLanguage(this);
+        String lang = LocaleHelper.getResolvedLanguage(this);
         viewModel.createOrUpdateProfile(displayName, lang);
     }
 

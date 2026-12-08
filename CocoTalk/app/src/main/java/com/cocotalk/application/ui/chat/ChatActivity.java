@@ -15,6 +15,9 @@ import android.util.Log;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
 import android.media.MediaMetadataRetriever;
+import android.view.inputmethod.InputMethodManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 
 
 import androidx.annotation.NonNull;
@@ -24,6 +27,8 @@ import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
@@ -43,11 +48,18 @@ import com.cocotalk.application.data.model.Attachment;
 import com.cocotalk.application.data.model.Message;
 import com.cocotalk.application.CallHistoryManager;
 import com.cocotalk.application.ZegoCallManager;
+import com.cocotalk.application.data.model.Conversation;
+import com.cocotalk.application.ui.group.GroupInfoActivity;
+import com.cocotalk.application.ui.group.NicknameDialog;
+import com.cocotalk.application.utils.PhoneUtils;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.cocotalk.application.notification.MessageNotifier;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Collections;
+import java.util.Map;
 
 import com.zegocloud.uikit.service.defines.ZegoUIKitUser;
 
@@ -67,6 +79,12 @@ public class ChatActivity extends AppCompatActivity {
     private MessageAdapter adapter;
     private LinearLayoutManager layoutManager;
     private String title;
+    /** Chat 1-1: uid người kia, tên thật (từ intent / Firestore) và biệt danh hiện tại. */
+    @Nullable
+    private String otherUid;
+    @Nullable
+    private String otherRealName;
+    private String conversationId;
 
     // Trình chọn ảnh từ thiết bị
     private final ActivityResultLauncher<String[]> imagePicker =
@@ -173,7 +191,7 @@ public class ChatActivity extends AppCompatActivity {
                 ? SampleData.MY_UID
                 : new AuthRepo().getCurrentUid();
 
-        String conversationId =
+        conversationId =
                 getIntent().getStringExtra(EXTRA_CONVERSATION_ID);
 
         if (myUid == null || conversationId == null) {
@@ -198,7 +216,7 @@ public class ChatActivity extends AppCompatActivity {
         List<String> members =
                 getIntent().getStringArrayListExtra(EXTRA_MEMBERS);
 
-        String otherUid =
+        otherUid =
                 getIntent().getStringExtra(EXTRA_OTHER_UID);
 
         title =
@@ -214,6 +232,8 @@ public class ChatActivity extends AppCompatActivity {
         setupMessageList(myUid);
 
         setupInputBar();
+
+        setupStickerPanel();
 
         viewModel = new ViewModelProvider(this)
                 .get(ChatViewModel.class);
@@ -235,6 +255,8 @@ public class ChatActivity extends AppCompatActivity {
                     >= oldCount - 2;
 
             adapter.submitList(list);
+
+            updatePinnedBar(list);
 
             boolean empty = list == null || list.isEmpty();
 
@@ -278,6 +300,17 @@ public class ChatActivity extends AppCompatActivity {
                 typing -> updateTypingIndicator()
         );
 
+        viewModel.getNicknames().observe(this, nicks -> {
+            adapter.setNicknames(nicks);
+            if (!viewModel.isGroup()) refreshDirectTitle();
+        });
+
+        if (viewModel.isGroup()) {
+            setupGroup();
+        } else {
+            setupDirectNicknames();
+        }
+
         viewModel.getError().observe(this, msg -> {
 
             if (msg != null) {
@@ -295,6 +328,9 @@ public class ChatActivity extends AppCompatActivity {
     protected void onPause() {
 
         super.onPause();
+
+        // Rời màn hình chat → tin mới của cuộc trò chuyện này lại được hiện thông báo
+        MessageNotifier.setActiveConversation(null);
 
         if (viewModel != null) {
             viewModel.stopTyping();
@@ -331,6 +367,20 @@ public class ChatActivity extends AppCompatActivity {
                 viewModel.getTypingAt().getValue(),
                 viewModel.getMyUid()
         );
+
+        if (viewModel.isGroup()) {
+
+            String typingUid = typingUidInGroup();
+
+            Map<String, User> users =
+                    viewModel.getMemberUsers().getValue();
+
+            adapter.setTypingUser(
+                    typingUid != null && users != null
+                            ? users.get(typingUid)
+                            : null
+            );
+        }
 
         boolean wasAtBottom = adapter.getItemCount() == 0
                 || layoutManager.findLastVisibleItemPosition()
@@ -371,9 +421,175 @@ public class ChatActivity extends AppCompatActivity {
 
         super.onResume();
 
+        // Đang mở cuộc trò chuyện này → không hiện thông báo cho nó, xóa thông báo cũ
+        MessageNotifier.setActiveConversation(conversationId);
+        MessageNotifier.cancel(this, conversationId);
+
         if (viewModel != null) {
             viewModel.markAsRead();
         }
+    }
+
+    // ===================== MENU NHẤN GIỮ TIN: SAO CHÉP / GHIM / THU HỒI =====================
+
+    private void showMessageActions(@NonNull Message m, boolean isMine) {
+
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        boolean text = Constants.MSG_TYPE_TEXT.equals(m.getType());
+
+        if (!m.isRecalled() && text) {
+            labels.add(getString(R.string.action_copy));
+            actions.add(() -> copyText(m));
+        }
+
+        if (!m.isRecalled()) {
+            labels.add(getString(m.isPinned()
+                    ? R.string.action_unpin_message
+                    : R.string.action_pin_message));
+            actions.add(() -> viewModel.setPinned(m, !m.isPinned()));
+        }
+
+        if (!text) {
+            labels.add(getString(R.string.action_show_time));
+            actions.add(() -> adapter.toggleTime(m));
+        }
+
+        // Chỉ thu hồi được tin của mình (tin cuộc gọi do hệ thống tạo thì không)
+        if (isMine && !m.isRecalled()
+                && !Constants.MSG_TYPE_CALL.equals(m.getType())) {
+            labels.add(getString(R.string.action_recall));
+            actions.add(() -> confirmRecall(m));
+        }
+
+        if (labels.isEmpty()) {
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setItems(labels.toArray(new String[0]),
+                        (dialog, which) -> actions.get(which).run())
+                .show();
+    }
+
+    private void copyText(@NonNull Message m) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null && m.getText() != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("message", m.getText()));
+            Toast.makeText(this, R.string.message_copied, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void confirmRecall(@NonNull Message m) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.recall_confirm_title)
+                .setMessage(R.string.recall_confirm_message)
+                .setPositiveButton(R.string.action_recall, (d, w) ->
+                        viewModel.recallMessage(m, getString(R.string.message_recalled)))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    // ===================== THANH TIN ĐÃ GHIM =====================
+
+    /** Hiện tin được ghim gần nhất ở đầu màn hình; bấm để cuộn tới, bấm X để bỏ ghim. */
+    private void updatePinnedBar(@Nullable List<Message> list) {
+
+        Message pinned = null;
+
+        if (list != null) {
+            for (int i = list.size() - 1; i >= 0; i--) {
+                Message m = list.get(i);
+                if (m.isPinned() && !m.isRecalled()) {
+                    pinned = m;
+                    break;
+                }
+            }
+        }
+
+        if (pinned == null) {
+            binding.pinnedBar.setVisibility(View.GONE);
+            return;
+        }
+
+        int count = 0;
+        for (Message m : list) {
+            if (m.isPinned() && !m.isRecalled()) count++;
+        }
+
+        final Message target = pinned;
+
+        binding.pinnedBar.setVisibility(View.VISIBLE);
+        binding.tvPinnedTitle.setText(count > 1
+                ? getString(R.string.pinned_message_title_count, count)
+                : getString(R.string.pinned_message_title));
+        binding.tvPinnedText.setText(ChatRepo.previewFor(this, target));
+
+        binding.pinnedBar.setOnClickListener(v -> {
+            int pos = adapter.positionOf(target.getMessageId());
+            if (pos >= 0) {
+                layoutManager.scrollToPositionWithOffset(pos, binding.rvMessages.getHeight() / 3);
+            }
+        });
+
+        binding.btnUnpin.setOnClickListener(v -> viewModel.setPinned(target, false));
+    }
+
+    // ===================== STICKER =====================
+
+    private void setupStickerPanel() {
+
+        binding.rvStickers.setLayoutManager(new GridLayoutManager(this, 4));
+
+        binding.rvStickers.setAdapter(new StickerAdapter(stickerId -> {
+            Message preview = new Message();
+            preview.setType(Constants.MSG_TYPE_STICKER);
+            viewModel.sendSticker(stickerId, ChatRepo.previewFor(this, preview));
+        }));
+
+        binding.btnSticker.setOnClickListener(v -> {
+            if (binding.rvStickers.getVisibility() == View.VISIBLE) {
+                hideStickerPanel();
+            } else {
+                hideKeyboard();
+                binding.rvStickers.setVisibility(View.VISIBLE);
+                if (adapter.getItemCount() > 0) {
+                    binding.rvMessages.scrollToPosition(adapter.getItemCount() - 1);
+                }
+            }
+        });
+
+        // Bấm vào ô nhập để gõ chữ → đóng bảng sticker
+        binding.edtMessage.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) hideStickerPanel();
+        });
+        binding.edtMessage.setOnClickListener(v -> hideStickerPanel());
+
+        // Nút Back: đóng bảng sticker trước khi thoát màn hình
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (binding.rvStickers.getVisibility() == View.VISIBLE) {
+                    hideStickerPanel();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
+    }
+
+    private void hideStickerPanel() {
+        binding.rvStickers.setVisibility(View.GONE);
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(binding.edtMessage.getWindowToken(), 0);
+        }
+        binding.edtMessage.clearFocus();
     }
 
     // ===================== THANH TIÊU ĐỀ =====================
@@ -396,6 +612,223 @@ public class ChatActivity extends AppCompatActivity {
                 name,
                 avatarUrl
         );
+    }
+
+    // ===================== BIỆT DANH (CHAT 1-1) =====================
+
+    /** Chat 1-1: nút (i) và tiêu đề mở hộp chọn người để đặt biệt danh. */
+    private void setupDirectNicknames() {
+
+        if (otherUid == null || otherUid.trim().isEmpty()) {
+            return;
+        }
+
+        binding.btnGroupInfo.setVisibility(View.VISIBLE);
+        binding.btnGroupInfo.setContentDescription(getString(R.string.nickname_title));
+
+        View.OnClickListener open = v -> showDirectNicknames();
+
+        binding.btnGroupInfo.setOnClickListener(open);
+        binding.tvTitle.setOnClickListener(open);
+    }
+
+    /** Tiêu đề chat 1-1 = biệt danh của người kia nếu có, không thì tên thật. */
+    private void refreshDirectTitle() {
+
+        if (viewModel == null || viewModel.isGroup()) {
+            return;
+        }
+
+        String nick = nicknameOf(otherUid);
+
+        if (nick != null) {
+            title = nick;
+        } else if (otherRealName != null) {
+            title = otherRealName;
+        }
+
+        binding.tvTitle.setText(
+                title != null
+                        ? title
+                        : getString(R.string.unknown_user)
+        );
+    }
+
+    @Nullable
+    private String nicknameOf(@Nullable String uid) {
+
+        Map<String, String> nicks = viewModel != null
+                ? viewModel.getNicknames().getValue()
+                : null;
+
+        if (uid == null || nicks == null) {
+            return null;
+        }
+
+        String nick = nicks.get(uid);
+
+        return nick != null && !nick.trim().isEmpty() ? nick : null;
+    }
+
+    /** Hộp chọn: đặt biệt danh cho người kia hoặc cho chính mình. */
+    private void showDirectNicknames() {
+
+        String myUid = viewModel.getMyUid();
+
+        String otherName = otherRealName != null
+                ? otherRealName
+                : (getIntent().getStringExtra(EXTRA_TITLE) != null
+                ? getIntent().getStringExtra(EXTRA_TITLE)
+                : getString(R.string.unknown_user));
+
+        String myName = viewModel.getMyName() != null
+                && !viewModel.getMyName().isEmpty()
+                ? viewModel.getMyName()
+                : getString(R.string.unknown_user);
+
+        String[] uids = {otherUid, myUid};
+        String[] realNames = {otherName, myName};
+        String[] items = new String[2];
+
+        for (int i = 0; i < 2; i++) {
+
+            String label = i == 1
+                    ? getString(R.string.group_you_suffix, realNames[i])
+                    : realNames[i];
+
+            String nick = nicknameOf(uids[i]);
+
+            items[i] = getString(
+                    R.string.nickname_list_item,
+                    label,
+                    nick != null ? nick : getString(R.string.nickname_none)
+            );
+        }
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.nickname_title)
+                .setItems(items, (d, which) -> NicknameDialog.show(
+                        this,
+                        realNames[which],
+                        nicknameOf(uids[which]),
+                        nick -> viewModel.setNickname(
+                                uids[which],
+                                realNames[which],
+                                nick
+                        )
+                ))
+                .show();
+    }
+
+    // ===================== CHAT NHÓM =====================
+
+    /** Nhóm: tiêu đề = tên nhóm, dòng phụ = số thành viên, bấm tiêu đề / nút (i) → Thông tin nhóm. */
+    private void setupGroup() {
+
+        binding.btnGroupInfo.setVisibility(View.VISIBLE);
+
+        View.OnClickListener openInfo = v ->
+                GroupInfoActivity.start(this, conversationId);
+
+        binding.btnGroupInfo.setOnClickListener(openInfo);
+        binding.tvTitle.setOnClickListener(openInfo);
+        binding.imgAvatar.setOnClickListener(openInfo);
+        binding.tvAvatarInitial.setOnClickListener(openInfo);
+
+        viewModel.getGroup().observe(this, this::showGroup);
+
+        viewModel.getMemberUsers().observe(
+                this,
+                users -> {
+                    adapter.setGroupMembers(users);
+                    updateTypingIndicator();
+                }
+        );
+
+        viewModel.getRemovedFromGroup().observe(this, removed -> {
+
+            if (Boolean.TRUE.equals(removed)) {
+
+                Toast.makeText(
+                        this,
+                        R.string.group_removed_msg,
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                finish();
+            }
+        });
+    }
+
+    private void showGroup(@Nullable Conversation group) {
+
+        if (group == null) {
+            return;
+        }
+
+        if (group.getGroupName() != null
+                && !group.getGroupName().isEmpty()) {
+
+            title = group.getGroupName();
+
+            binding.tvTitle.setText(title);
+        }
+
+        AvatarUtils.bind(
+                binding.tvAvatarInitial,
+                binding.imgAvatar,
+                title,
+                group.getGroupAvatar()
+        );
+
+        binding.viewOnline.setVisibility(View.GONE);
+
+        binding.tvStatus.setVisibility(View.VISIBLE);
+
+        binding.tvStatus.setTextColor(
+                ContextCompat.getColor(
+                        this,
+                        R.color.md_on_surface_variant
+                )
+        );
+
+        int memberCount = group.getMembers() != null
+                ? group.getMembers().size()
+                : 0;
+        binding.tvStatus.setText(
+                getResources().getQuantityString(
+                        R.plurals.group_member_count,
+                        memberCount,
+                        memberCount
+                )
+        );
+    }
+
+    /** Nhóm: uid người đang nhập gần nhất (khác mình, chưa hết hạn), null nếu không có. */
+    @Nullable
+    private String typingUidInGroup() {
+
+        Map<String, Long> typing = viewModel.getTypingAt().getValue();
+
+        if (typing == null) {
+            return null;
+        }
+
+        long now = System.currentTimeMillis();
+
+        for (Map.Entry<String, Long> e : typing.entrySet()) {
+
+            if (e.getKey().equals(viewModel.getMyUid())
+                    || e.getValue() == null) {
+                continue;
+            }
+
+            if (now - e.getValue() < ChatRepo.TYPING_TIMEOUT_MS) {
+                return e.getKey();
+            }
+        }
+
+        return null;
     }
 
     // ===================== ZEGO CLOUD CALL =====================
@@ -515,13 +948,14 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
 
-        if ((title == null || title.isEmpty())
-                && user.getDisplayName() != null) {
-
-            title = user.getDisplayName();
-
-            binding.tvTitle.setText(title);
+        if (user.getDisplayName() != null
+                && !user.getDisplayName().trim().isEmpty()) {
+            otherRealName = user.getDisplayName();
+        } else if (user.getPhone() != null) {
+            otherRealName = PhoneUtils.formatDisplayPhone(user.getPhone());
         }
+
+        refreshDirectTitle();
 
         AvatarUtils.bind(
                 binding.tvAvatarInitial,
@@ -586,6 +1020,9 @@ public class ChatActivity extends AppCompatActivity {
         binding.rvMessages.setLayoutManager(layoutManager);
 
         binding.rvMessages.setAdapter(adapter);
+
+        // Nhấn giữ một tin → menu sao chép / ghim / thu hồi
+        adapter.setOnMessageActionListener(this::showMessageActions);
     }
 
     // ===================== Ô NHẬP TIN =====================
@@ -883,13 +1320,13 @@ public class ChatActivity extends AppCompatActivity {
     private void showAttachmentMenu() {
 
         String[] options = {
-                "Hình ảnh",
-                "Video",
-                "File đính kèm"
+                getString(R.string.attach_option_image),
+                getString(R.string.attach_option_video),
+                getString(R.string.attach_option_file)
         };
 
         new AlertDialog.Builder(this)
-                .setTitle("Chọn nội dung đính kèm")
+                .setTitle(R.string.attach_dialog_title)
                 .setItems(options, (dialog, which) -> {
 
                     switch (which) {
@@ -913,7 +1350,7 @@ public class ChatActivity extends AppCompatActivity {
                             break;
                     }
                 })
-                .setNegativeButton("Hủy", null)
+                .setNegativeButton(R.string.btn_cancel, null)
                 .show();
     }
 
@@ -984,7 +1421,7 @@ public class ChatActivity extends AppCompatActivity {
 
         Toast.makeText(
                 this,
-                "Đang tải lên: " + fileName,
+                getString(R.string.upload_in_progress, fileName),
                 Toast.LENGTH_SHORT
         ).show();
 
@@ -1021,7 +1458,7 @@ public class ChatActivity extends AppCompatActivity {
 
                                 Toast.makeText(
                                         ChatActivity.this,
-                                        "Không nhận được URL",
+                                        R.string.upload_no_url,
                                         Toast.LENGTH_SHORT
                                 ).show();
 
@@ -1059,7 +1496,7 @@ public class ChatActivity extends AppCompatActivity {
 
                             Toast.makeText(
                                     ChatActivity.this,
-                                    "Đã tải lên: " + fileName,
+                                    getString(R.string.upload_done, fileName),
                                     Toast.LENGTH_SHORT
                             ).show();
                         });
@@ -1083,7 +1520,7 @@ public class ChatActivity extends AppCompatActivity {
 
                             Toast.makeText(
                                     ChatActivity.this,
-                                    "Upload thất bại: " + error,
+                                    getString(R.string.upload_failed, error),
                                     Toast.LENGTH_LONG
                             ).show();
                         });
