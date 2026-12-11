@@ -24,6 +24,8 @@ public class AuthViewModel extends ViewModel {
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
     private final MutableLiveData<Boolean> loginPasswordFailed = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> phoneAlreadyRegistered = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> phoneNotRegistered = new MutableLiveData<>(false);
     private final MutableLiveData<String> verificationIdLive = new MutableLiveData<>();
     private final MutableLiveData<FirebaseUser> otpVerifiedUser = new MutableLiveData<>();
     private final MutableLiveData<Boolean> passwordUpdated = new MutableLiveData<>(false);
@@ -37,10 +39,13 @@ public class AuthViewModel extends ViewModel {
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
     private Runnable otpTimeoutRunnable;
     private int otpRequestSeq = 0;
+    private String activeFlowMode = OtpActivity.FLOW_REGISTER;
 
     public LiveData<Boolean> getIsLoading() { return isLoading; }
     public LiveData<String> getErrorMessage() { return errorMessage; }
     public LiveData<Boolean> getLoginPasswordFailed() { return loginPasswordFailed; }
+    public LiveData<Boolean> getPhoneAlreadyRegistered() { return phoneAlreadyRegistered; }
+    public LiveData<Boolean> getPhoneNotRegistered() { return phoneNotRegistered; }
     public LiveData<String> getVerificationIdLive() { return verificationIdLive; }
     public LiveData<FirebaseUser> getOtpVerifiedUser() { return otpVerifiedUser; }
     public LiveData<Boolean> getPasswordUpdated() { return passwordUpdated; }
@@ -53,6 +58,14 @@ public class AuthViewModel extends ViewModel {
 
     public void clearLoginPasswordFailed() {
         loginPasswordFailed.setValue(false);
+    }
+
+    public void clearPhoneAlreadyRegistered() {
+        phoneAlreadyRegistered.setValue(false);
+    }
+
+    public void clearPhoneNotRegistered() {
+        phoneNotRegistered.setValue(false);
     }
 
     public void clearVerificationId() {
@@ -100,7 +113,15 @@ public class AuthViewModel extends ViewModel {
 
     // Gửi mã OTP cho luồng Đăng ký hoặc Quên mật khẩu.
     public void sendOtp(@NonNull String normalizedPhone, @NonNull Activity activity, boolean isResend) {
+        sendOtp(normalizedPhone, activity, isResend, OtpActivity.FLOW_REGISTER);
+    }
+
+    public void sendOtp(@NonNull String normalizedPhone,
+                        @NonNull Activity activity,
+                        boolean isResend,
+                        @NonNull String flowMode) {
         final int seq = ++otpRequestSeq;
+        this.activeFlowMode = flowMode;
         cancelOtpTimeout();
 
         // Nếu đổi sang số điện thoại khác thì xóa token gửi lại của số cũ
@@ -128,7 +149,7 @@ public class AuthViewModel extends ViewModel {
                     public void onVerificationCompleted(@NonNull PhoneAuthCredential credential) {
                         if (seq != otpRequestSeq) return;
                         cancelOtpTimeout();
-                        signInWithPhoneCredential(credential);
+                        signInWithPhoneCredential(credential, activeFlowMode, normalizedPhone);
                     }
 
                     @Override
@@ -166,20 +187,99 @@ public class AuthViewModel extends ViewModel {
         cancelOtpTimeout();
     }
 
-    public void verifyOtpCode(@NonNull String verificationId, @NonNull String otpCode) {
+    // Kiểm tra trước khi gửi OTP ở luồng Đăng ký: nếu SĐT đã đăng ký thì báo ngay KHÔNG gửi OTP.
+    public void sendOtpForRegister(@NonNull String normalizedPhone, @NonNull Activity activity) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+        phoneAlreadyRegistered.setValue(false);
+
+        userRepo.isPhoneIndexed(normalizedPhone, indexed -> {
+            if (indexed) {
+                isLoading.postValue(false);
+                phoneAlreadyRegistered.postValue(true);
+                return;
+            }
+            authRepo.checkPhonePasswordExists(normalizedPhone, exists -> {
+                if (exists) {
+                    isLoading.postValue(false);
+                    phoneAlreadyRegistered.postValue(true);
+                } else {
+                    sendOtp(normalizedPhone, activity, false, OtpActivity.FLOW_REGISTER);
+                }
+            });
+        });
+    }
+
+    public void verifyOtpCode(@NonNull String verificationId,
+                              @NonNull String otpCode,
+                              @NonNull String flowMode,
+                              @NonNull String normalizedPhone) {
         PhoneAuthCredential credential = PhoneAuthProvider.getCredential(verificationId, otpCode);
-        signInWithPhoneCredential(credential);
+        signInWithPhoneCredential(credential, flowMode, normalizedPhone);
+    }
+
+    public void verifyOtpCode(@NonNull String verificationId, @NonNull String otpCode) {
+        verifyOtpCode(verificationId, otpCode, OtpActivity.FLOW_REGISTER, "");
     }
 
     public void signInWithPhoneCredential(@NonNull PhoneAuthCredential credential) {
+        signInWithPhoneCredential(credential, OtpActivity.FLOW_REGISTER, "");
+    }
+
+    public void signInWithPhoneCredential(@NonNull PhoneAuthCredential credential,
+                                          @NonNull String flowMode,
+                                          @NonNull String normalizedPhone) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
 
         authRepo.signInWithCredential(credential, new AuthRepo.AuthCallback() {
             @Override
             public void onSuccess(FirebaseUser user) {
-                isLoading.postValue(false);
-                otpVerifiedUser.postValue(user);
+                boolean hasPassword = authRepo.currentUserHasPasswordProvider();
+                String phone = (user.getPhoneNumber() != null && !user.getPhoneNumber().isEmpty())
+                        ? user.getPhoneNumber()
+                        : normalizedPhone;
+
+                userRepo.getOrMigrateUserForAuth(user.getUid(), phone, new UserRepo.UserCallback() {
+                    @Override
+                    public void onResult(User existingUser) {
+                        boolean hasProfile = existingUser != null
+                                && existingUser.getDisplayName() != null
+                                && !existingUser.getDisplayName().trim().isEmpty();
+                        boolean accountAlreadyExists = hasPassword || hasProfile;
+
+                        if (OtpActivity.FLOW_REGISTER.equals(flowMode) && accountAlreadyExists) {
+                            // SĐT đã có tài khoản -> đăng xuất ngay, KHÔNG cho đăng ký đè / nhảy vào acc cũ
+                            authRepo.signOut();
+                            isLoading.postValue(false);
+                            phoneAlreadyRegistered.postValue(true);
+                            return;
+                        }
+
+                        if (OtpActivity.FLOW_FORGOT_PASSWORD.equals(flowMode) && !accountAlreadyExists) {
+                            // Quên mật khẩu nhưng SĐT chưa từng đăng ký
+                            authRepo.signOut();
+                            isLoading.postValue(false);
+                            phoneNotRegistered.postValue(true);
+                            return;
+                        }
+
+                        isLoading.postValue(false);
+                        otpVerifiedUser.postValue(user);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (OtpActivity.FLOW_REGISTER.equals(flowMode) && hasPassword) {
+                            authRepo.signOut();
+                            isLoading.postValue(false);
+                            phoneAlreadyRegistered.postValue(true);
+                            return;
+                        }
+                        isLoading.postValue(false);
+                        otpVerifiedUser.postValue(user);
+                    }
+                });
             }
 
             @Override

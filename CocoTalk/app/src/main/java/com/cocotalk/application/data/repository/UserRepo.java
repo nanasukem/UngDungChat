@@ -41,6 +41,10 @@ public class UserRepo {
         void onError(String message);
     }
 
+    public interface PhoneExistsCallback {
+        void onResult(boolean exists);
+    }
+
     public UserRepo() {
         this.db = FirebaseFirestore.getInstance();
     }
@@ -69,6 +73,9 @@ public class UserRepo {
             @Override
             public void onResult(@Nullable User user) {
                 if (user != null && user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty()) {
+                    if (user.getPhone() != null && !user.getPhone().isEmpty()) {
+                        registerPhoneIndex(user.getPhone());
+                    }
                     callback.onResult(user);
                     return;
                 }
@@ -231,6 +238,7 @@ public class UserRepo {
                 .document(user.getUid())
                 .set(data, SetOptions.merge())
                 .addOnSuccessListener(unused -> {
+                    registerPhoneIndex(normalizedPhone);
                     refreshFcmToken(user.getUid());
                     callback.onSuccess();
                 })
@@ -288,39 +296,117 @@ public class UserRepo {
     }
 
     /**
-     * Xóa dữ liệu hồ sơ người dùng trên Firestore (users/{uid}, friends, labels) trước khi xóa tài khoản Auth.
+     * Ghi nhận SĐT đã đăng ký vào phone_index/{+84...} (không chứa dữ liệu cá nhân)
+     * để kiểm tra trùng SĐT ngay trước khi gửi OTP.
+     */
+    public void registerPhoneIndex(@NonNull String rawPhone) {
+        String normalized = PhoneUtils.normalizePhone(rawPhone);
+        if (normalized.isEmpty()) return;
+        Map<String, Object> doc = new HashMap<>();
+        doc.put("exists", true);
+        db.collection(Constants.KEY_COLLECTION_PHONE_INDEX)
+                .document(normalized)
+                .set(doc, SetOptions.merge());
+    }
+
+    /**
+     * Đồng bộ toàn bộ SĐT của các tài khoản cũ trong collection users sang phone_index/{+84...}
+     * để mọi tài khoản cũ đều được chặn ngay trước bước OTP khi đăng ký trùng.
+     */
+    public void backfillAllPhoneIndexes() {
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .limit(200)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot == null || snapshot.isEmpty()) return;
+                    WriteBatch batch = db.batch();
+                    boolean hasWrites = false;
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        String phone = doc.getString("phone");
+                        if (phone != null && !phone.trim().isEmpty()) {
+                            String normalized = PhoneUtils.normalizePhone(phone);
+                            if (!normalized.isEmpty()) {
+                                Map<String, Object> data = new HashMap<>();
+                                data.put("exists", true);
+                                batch.set(db.collection(Constants.KEY_COLLECTION_PHONE_INDEX)
+                                        .document(normalized), data, SetOptions.merge());
+                                hasWrites = true;
+                            }
+                        }
+                    }
+                    if (hasWrites) {
+                        batch.commit();
+                    }
+                });
+    }
+
+    /**
+     * Kiểm tra nhanh trước khi gửi OTP xem SĐT đã tồn tại trong phone_index/{+84...} chưa.
+     */
+    public void isPhoneIndexed(@NonNull String rawPhone, @NonNull PhoneExistsCallback callback) {
+        String normalized = PhoneUtils.normalizePhone(rawPhone);
+        if (normalized.isEmpty()) {
+            callback.onResult(false);
+            return;
+        }
+        db.collection(Constants.KEY_COLLECTION_PHONE_INDEX)
+                .document(normalized)
+                .get()
+                .addOnSuccessListener(snapshot -> callback.onResult(snapshot != null && snapshot.exists()))
+                .addOnFailureListener(e -> {
+                    android.util.Log.w("UserRepo", "isPhoneIndexed failed: " + e.getMessage());
+                    callback.onResult(false);
+                });
+    }
+
+    /**
+     * Xóa dữ liệu hồ sơ người dùng trên Firestore (users/{uid}, friends, labels, phone_index) trước khi xóa tài khoản Auth.
      */
     public void deleteUserData(@NonNull String uid, @NonNull CompleteCallback callback) {
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
-                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
                 .get()
-                .addOnCompleteListener(friendsTask -> {
+                .addOnCompleteListener(userTask -> {
+                    String userPhone = (userTask.isSuccessful() && userTask.getResult() != null)
+                            ? userTask.getResult().getString("phone")
+                            : null;
                     db.collection(Constants.KEY_COLLECTION_USERS)
                             .document(uid)
-                            .collection(Constants.KEY_SUBCOLLECTION_LABELS)
+                            .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
                             .get()
-                            .addOnCompleteListener(labelsTask -> {
-                                WriteBatch batch = db.batch();
-                                if (friendsTask.isSuccessful() && friendsTask.getResult() != null) {
-                                    for (DocumentSnapshot doc : friendsTask.getResult().getDocuments()) {
-                                        batch.delete(doc.getReference());
-                                        // Xóa bản ghi đối ứng ở phía bạn bè
-                                        batch.delete(db.collection(Constants.KEY_COLLECTION_USERS)
-                                                .document(doc.getId())
-                                                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
-                                                .document(uid));
-                                    }
-                                }
-                                if (labelsTask.isSuccessful() && labelsTask.getResult() != null) {
-                                    for (DocumentSnapshot doc : labelsTask.getResult().getDocuments()) {
-                                        batch.delete(doc.getReference());
-                                    }
-                                }
-                                batch.delete(db.collection(Constants.KEY_COLLECTION_USERS).document(uid));
-                                batch.commit()
-                                        .addOnSuccessListener(unused -> callback.onSuccess())
-                                        .addOnFailureListener(e -> callback.onError(e.getMessage()));
+                            .addOnCompleteListener(friendsTask -> {
+                                db.collection(Constants.KEY_COLLECTION_USERS)
+                                        .document(uid)
+                                        .collection(Constants.KEY_SUBCOLLECTION_LABELS)
+                                        .get()
+                                        .addOnCompleteListener(labelsTask -> {
+                                            WriteBatch batch = db.batch();
+                                            if (friendsTask.isSuccessful() && friendsTask.getResult() != null) {
+                                                for (DocumentSnapshot doc : friendsTask.getResult().getDocuments()) {
+                                                    batch.delete(doc.getReference());
+                                                    batch.delete(db.collection(Constants.KEY_COLLECTION_USERS)
+                                                            .document(doc.getId())
+                                                            .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                                                            .document(uid));
+                                                }
+                                            }
+                                            if (labelsTask.isSuccessful() && labelsTask.getResult() != null) {
+                                                for (DocumentSnapshot doc : labelsTask.getResult().getDocuments()) {
+                                                    batch.delete(doc.getReference());
+                                                }
+                                            }
+                                            if (userPhone != null && !userPhone.isEmpty()) {
+                                                String normalized = PhoneUtils.normalizePhone(userPhone);
+                                                if (!normalized.isEmpty()) {
+                                                    batch.delete(db.collection(Constants.KEY_COLLECTION_PHONE_INDEX)
+                                                            .document(normalized));
+                                                }
+                                            }
+                                            batch.delete(db.collection(Constants.KEY_COLLECTION_USERS).document(uid));
+                                            batch.commit()
+                                                    .addOnSuccessListener(unused -> callback.onSuccess())
+                                                    .addOnFailureListener(e -> callback.onError(e.getMessage()));
+                                        });
                             });
                 });
     }

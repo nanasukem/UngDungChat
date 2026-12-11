@@ -78,7 +78,7 @@ public class OtpActivity extends AppCompatActivity {
 
         binding.btnResendOtp.setOnClickListener(v -> {
             if (!normalizedPhone.isEmpty()) {
-                viewModel.sendOtp(normalizedPhone, this, true);
+                viewModel.sendOtp(normalizedPhone, this, true, flowMode);
                 Toast.makeText(this, R.string.msg_otp_sent, Toast.LENGTH_SHORT).show();
             }
         });
@@ -98,7 +98,7 @@ public class OtpActivity extends AppCompatActivity {
         if (currentVerificationId == null || currentVerificationId.isEmpty()) {
             return;
         }
-        viewModel.verifyOtpCode(currentVerificationId, otp);
+        viewModel.verifyOtpCode(currentVerificationId, otp, flowMode, normalizedPhone);
     }
 
     private void observeViewModel() {
@@ -114,6 +114,38 @@ public class OtpActivity extends AppCompatActivity {
             if (error != null && !error.isEmpty()) {
                 Toast.makeText(this, error, Toast.LENGTH_LONG).show();
                 viewModel.clearError();
+            }
+        });
+
+        viewModel.getPhoneAlreadyRegistered().observe(this, already -> {
+            if (Boolean.TRUE.equals(already)) {
+                viewModel.clearPhoneAlreadyRegistered();
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.register_phone_exists_title)
+                        .setMessage(R.string.register_phone_exists_msg)
+                        .setCancelable(false)
+                        .setNegativeButton(R.string.otp_btn_change_phone, (d, w) -> finish())
+                        .setPositiveButton(R.string.register_switch_to_login, (d, w) -> {
+                            Intent intent = new Intent(this, LoginActivity.class);
+                            intent.putExtra(LoginActivity.EXTRA_INITIAL_MODE, LoginActivity.MODE_LOGIN);
+                            intent.putExtra(LoginActivity.EXTRA_PREFILL_PHONE, normalizedPhone);
+                            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(intent);
+                            finish();
+                        })
+                        .show();
+            }
+        });
+
+        viewModel.getPhoneNotRegistered().observe(this, notRegistered -> {
+            if (Boolean.TRUE.equals(notRegistered)) {
+                viewModel.clearPhoneNotRegistered();
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.forgot_password_toolbar_title)
+                        .setMessage(R.string.error_phone_not_registered)
+                        .setCancelable(false)
+                        .setPositiveButton(R.string.action_ok, (d, w) -> finish())
+                        .show();
             }
         });
 

@@ -22,9 +22,12 @@ import com.cocotalk.application.utils.PhoneUtils;
 
 public class LoginActivity extends AppCompatActivity {
 
+    public static final String EXTRA_INITIAL_MODE = "extra_initial_mode";
+    public static final String EXTRA_PREFILL_PHONE = "extra_prefill_phone";
+
     private static final int MODE_WELCOME = 0;
-    private static final int MODE_LOGIN = 1;
-    private static final int MODE_REGISTER = 2;
+    public static final int MODE_LOGIN = 1;
+    public static final int MODE_REGISTER = 2;
     private static final int MODE_FORGOT_PASSWORD = 3;
 
     private static final String STATE_MODE = "state_auth_mode";
@@ -57,6 +60,15 @@ public class LoginActivity extends AppCompatActivity {
             currentNormalizedPhone = savedInstanceState.getString(STATE_PHONE, "");
             if (currentMode != MODE_WELCOME) {
                 showInputStep(currentMode, false);
+            }
+        } else {
+            int initialMode = getIntent().getIntExtra(EXTRA_INITIAL_MODE, MODE_WELCOME);
+            String prefillPhone = getIntent().getStringExtra(EXTRA_PREFILL_PHONE);
+            if (initialMode != MODE_WELCOME) {
+                showInputStep(initialMode, false);
+                if (prefillPhone != null && !prefillPhone.isEmpty()) {
+                    binding.edtPhone.setText(PhoneUtils.formatDisplayPhone(prefillPhone));
+                }
             }
         }
     }
@@ -227,9 +239,12 @@ public class LoginActivity extends AppCompatActivity {
             }
             binding.tilPassword.setError(null);
             viewModel.loginWithPassword(currentNormalizedPhone, password);
+        } else if (currentMode == MODE_REGISTER) {
+            // Kiểm tra SĐT đã đăng ký trước khi gửi OTP
+            viewModel.sendOtpForRegister(currentNormalizedPhone, this);
         } else {
-            // MODE_REGISTER hoặc MODE_FORGOT_PASSWORD → gửi OTP
-            viewModel.sendOtp(currentNormalizedPhone, this, false);
+            // MODE_FORGOT_PASSWORD → gửi OTP
+            viewModel.sendOtp(currentNormalizedPhone, this, false, OtpActivity.FLOW_FORGOT_PASSWORD);
         }
     }
 
@@ -253,6 +268,20 @@ public class LoginActivity extends AppCompatActivity {
             if (Boolean.TRUE.equals(failed)) {
                 binding.tilPassword.setError(getString(R.string.error_login_wrong_credentials));
                 viewModel.clearLoginPasswordFailed();
+            }
+        });
+
+        viewModel.getPhoneAlreadyRegistered().observe(this, already -> {
+            if (Boolean.TRUE.equals(already)) {
+                viewModel.clearPhoneAlreadyRegistered();
+                showPhoneAlreadyRegisteredDialog();
+            }
+        });
+
+        viewModel.getPhoneNotRegistered().observe(this, notRegistered -> {
+            if (Boolean.TRUE.equals(notRegistered)) {
+                viewModel.clearPhoneNotRegistered();
+                binding.tilPhone.setError(getString(R.string.error_phone_not_registered));
             }
         });
 
@@ -294,6 +323,21 @@ public class LoginActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+    }
+
+    private void showPhoneAlreadyRegisteredDialog() {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.register_phone_exists_title)
+                .setMessage(R.string.register_phone_exists_msg)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.register_switch_to_login, (dialog, which) -> {
+                    showInputStep(MODE_LOGIN, false);
+                    if (!currentNormalizedPhone.isEmpty()) {
+                        binding.edtPhone.setText(PhoneUtils.formatDisplayPhone(currentNormalizedPhone));
+                    }
+                    binding.edtPassword.requestFocus();
+                })
+                .show();
     }
 
     @Override

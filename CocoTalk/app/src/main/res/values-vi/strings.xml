@@ -408,4 +408,34 @@
     <string name="conversations_action_unblock">Bỏ chặn người dùng</string>
     <string name="chat_blocked_by_me">Bạn đã chặn người dùng này. Bỏ chặn để tiếp tục nhắn tin.</string>
     <string name="chat_blocked_by_other">Bạn không thể nhắn tin hoặc gọi điện vì đã bị người dùng này chặn.</string>
+    <string name="chat_user_deleted">Tài khoản này đã bị xóa. Bạn không thể tiếp tục nhắn tin hoặc gọi điện.</string>
+
+    <!-- Khóa ứng dụng bằng mã PIN -->
+    <string name="settings_app_lock">Khóa ứng dụng (Mã PIN)</string>
+    <string name="settings_app_lock_desc">Bảo vệ CocoTalk bằng mã PIN 4 chữ số</string>
+    <string name="pin_lock_title">Khóa ứng dụng</string>
+    <string name="pin_setup_title">Đặt mã PIN</string>
+    <string name="pin_change_title">Đổi mã PIN</string>
+    <string name="pin_disable_title">Tắt khóa mã PIN</string>
+    <string name="pin_unlock_title">Mở khóa CocoTalk</string>
+    <string name="pin_unlock_subtitle">Nhập mã PIN 4 chữ số để tiếp tục</string>
+    <string name="pin_enter_title">Tạo mã PIN 4 chữ số</string>
+    <string name="pin_enter_new_title">Nhập mã PIN mới</string>
+    <string name="pin_enter_subtitle">Chọn 4 chữ số dễ nhớ để bảo vệ tin nhắn của bạn</string>
+    <string name="pin_confirm_title">Xác nhận mã PIN</string>
+    <string name="pin_confirm_subtitle">Nhập lại mã PIN 4 chữ số để xác nhận</string>
+    <string name="pin_enter_current_title">Nhập mã PIN hiện tại</string>
+    <string name="pin_enter_current_subtitle">Xác nhận mã PIN 4 chữ số hiện tại để tiếp tục</string>
+    <string name="pin_error_wrong">Mã PIN không đúng. Vui lòng thử lại.</string>
+    <string name="pin_error_mismatch">Mã PIN nhập lại không khớp. Vui lòng thử lại.</string>
+    <string name="pin_enabled_msg">Đã bật khóa ứng dụng bằng mã PIN</string>
+    <string name="pin_changed_msg">Đã đổi mã PIN thành công</string>
+    <string name="pin_disabled_msg">Đã tắt khóa ứng dụng</string>
+    <string name="pin_forgot_logout">Quên mã PIN? Đăng xuất</string>
+    <string name="pin_forgot_dialog_title">Quên mã PIN?</string>
+    <string name="pin_forgot_dialog_msg">Đăng xuất sẽ tắt khóa mã PIN trên thiết bị này. Bạn có thể đăng nhập lại bằng số điện thoại và mật khẩu.</string>
+    <string name="register_phone_exists_title">Số điện thoại đã được đăng ký</string>
+    <string name="register_phone_exists_msg">Số điện thoại này đã có tài khoản CocoTalk. Vui lòng đăng nhập hoặc chọn Quên mật khẩu.</string>
+    <string name="register_switch_to_login">Chuyển sang Đăng nhập</string>
+    <string name="error_phone_not_registered">Số điện thoại này chưa đăng ký tài khoản CocoTalk. Vui lòng tạo tài khoản mới.</string>
 </resources>

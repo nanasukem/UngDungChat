@@ -26,6 +26,7 @@ import com.cocotalk.application.ui.auth.LoginActivity;
 import com.cocotalk.application.ui.auth.OtpActivity;
 import com.cocotalk.application.ui.auth.SetPasswordActivity;
 import com.cocotalk.application.ui.profile.EditProfileActivity;
+import com.cocotalk.application.utils.AppLockHelper;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
 import com.cocotalk.application.utils.ThemeHelper;
@@ -77,6 +78,7 @@ public class SettingsActivity extends AppCompatActivity {
         updateNotificationStatus();
         updateLanguageLabel();
         updateThemeLabel();
+        updateAppLockStatus();
     }
 
     private void setupUi() {
@@ -84,6 +86,7 @@ public class SettingsActivity extends AppCompatActivity {
         updateLanguageLabel();
         updateThemeLabel();
         updateNotificationStatus();
+        updateAppLockStatus();
     }
 
     private void setupListeners() {
@@ -93,6 +96,8 @@ public class SettingsActivity extends AppCompatActivity {
                 startActivity(new Intent(this, EditProfileActivity.class)));
 
         binding.rowChangePassword.setOnClickListener(v -> openChangePassword());
+
+        binding.rowAppLock.setOnClickListener(v -> handleAppLockClick());
 
         binding.rowBlockedUsers.setOnClickListener(v ->
                 startActivity(new Intent(this, BlockedUsersActivity.class)));
@@ -108,6 +113,38 @@ public class SettingsActivity extends AppCompatActivity {
         binding.rowAbout.setOnClickListener(v -> showAboutDialog());
 
         binding.btnLogout.setOnClickListener(v -> confirmLogout());
+    }
+
+    private void updateAppLockStatus() {
+        boolean enabled = AppLockHelper.isPinEnabled(this);
+        binding.tvAppLockStatus.setText(enabled
+                ? R.string.settings_notifications_enabled
+                : R.string.settings_notifications_disabled);
+        binding.tvAppLockStatus.setTextColor(ContextCompat.getColor(
+                this,
+                enabled ? R.color.status_online_text : R.color.md_on_surface_variant
+        ));
+    }
+
+    private void handleAppLockClick() {
+        if (!AppLockHelper.isPinEnabled(this)) {
+            PinLockActivity.start(this, PinLockActivity.MODE_SETUP);
+            return;
+        }
+        String[] options = {
+                getString(R.string.pin_change_title),
+                getString(R.string.pin_disable_title)
+        };
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.settings_app_lock)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        PinLockActivity.start(this, PinLockActivity.MODE_CHANGE);
+                    } else {
+                        PinLockActivity.start(this, PinLockActivity.MODE_DISABLE);
+                    }
+                })
+                .show();
     }
 
     private void updateThemeLabel() {
@@ -251,7 +288,8 @@ public class SettingsActivity extends AppCompatActivity {
                 .setTitle(R.string.delete_account_confirm_title)
                 .setMessage(R.string.delete_account_confirm_msg)
                 .setNegativeButton(R.string.btn_cancel, null)
-                .setPositiveButton(R.string.settings_delete_account, (dialog, which) -> executeDeleteAccount())
+                .setPositiveButton(R.string.settings_delete_account, (dialog, which) ->
+                        promptReauthPasswordForDelete())
                 .show();
     }
 
@@ -264,7 +302,7 @@ public class SettingsActivity extends AppCompatActivity {
         String uid = currentUser.getUid();
         binding.rowDeleteAccount.setEnabled(false);
 
-        // Xóa dữ liệu Firestore của người dùng trước, sau đó xóa tài khoản Firebase Auth
+        // Chỉ sau khi xác thực lại mật khẩu thành công mới xóa dữ liệu Firestore & Firebase Auth
         userRepo.deleteUserData(uid, new UserRepo.CompleteCallback() {
             @Override
             public void onSuccess() {
@@ -273,7 +311,6 @@ public class SettingsActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
-                // Vẫn thử xóa tài khoản Auth ngay cả khi xóa một phần dữ liệu Firestore lỗi
                 deleteFirebaseAuthUser();
             }
         });
@@ -283,6 +320,7 @@ public class SettingsActivity extends AppCompatActivity {
         authRepo.deleteCurrentAccount(new AuthRepo.DeleteAccountCallback() {
             @Override
             public void onSuccess() {
+                AppLockHelper.disablePin(SettingsActivity.this);
                 ZegoCallManager.logout();
                 authRepo.signOut();
                 Toast.makeText(SettingsActivity.this, R.string.msg_account_deleted, Toast.LENGTH_SHORT).show();
@@ -310,11 +348,16 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void promptReauthPasswordForDelete() {
         FirebaseUser currentUser = authRepo.getCurrentUser();
-        String phone = currentUser != null && currentUser.getPhoneNumber() != null
+        if (currentUser == null) {
+            Toast.makeText(this, R.string.msg_not_logged_in, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String phone = currentUser.getPhoneNumber() != null
                 ? PhoneUtils.normalizePhone(currentUser.getPhoneNumber())
                 : "";
-        if (phone.isEmpty()) {
-            Toast.makeText(this, R.string.delete_account_relogin_required, Toast.LENGTH_LONG).show();
+        if (phone.isEmpty() || !authRepo.currentUserHasPasswordProvider()) {
+            // Tài khoản chưa liên kết mật khẩu (chỉ OTP cũ) -> xóa trực tiếp sau xác nhận
+            executeDeleteAccount();
             return;
         }
 
@@ -344,7 +387,7 @@ public class SettingsActivity extends AppCompatActivity {
                     authRepo.reauthenticateWithPhonePassword(phone, password, new AuthRepo.CompleteCallback() {
                         @Override
                         public void onSuccess() {
-                            deleteFirebaseAuthUser();
+                            executeDeleteAccount();
                         }
 
                         @Override

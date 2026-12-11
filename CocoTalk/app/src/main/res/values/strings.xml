@@ -410,4 +410,34 @@
     <string name="conversations_action_unblock">Unblock user</string>
     <string name="chat_blocked_by_me">You have blocked this user. Unblock to continue messaging.</string>
     <string name="chat_blocked_by_other">You cannot message or call this user because you have been blocked.</string>
+    <string name="chat_user_deleted">This account has been deleted. You can no longer send messages or call.</string>
+
+    <!-- Khóa ứng dụng bằng mã PIN -->
+    <string name="settings_app_lock">App lock (PIN)</string>
+    <string name="settings_app_lock_desc">Protect CocoTalk with a 4-digit PIN code</string>
+    <string name="pin_lock_title">App lock</string>
+    <string name="pin_setup_title">Set PIN code</string>
+    <string name="pin_change_title">Change PIN code</string>
+    <string name="pin_disable_title">Turn off PIN lock</string>
+    <string name="pin_unlock_title">Unlock CocoTalk</string>
+    <string name="pin_unlock_subtitle">Enter your 4-digit PIN code to continue</string>
+    <string name="pin_enter_title">Create 4-digit PIN</string>
+    <string name="pin_enter_new_title">Enter new PIN</string>
+    <string name="pin_enter_subtitle">Choose 4 digits that are easy for you to remember</string>
+    <string name="pin_confirm_title">Confirm PIN code</string>
+    <string name="pin_confirm_subtitle">Re-enter your 4-digit PIN to confirm</string>
+    <string name="pin_enter_current_title">Enter current PIN</string>
+    <string name="pin_enter_current_subtitle">Verify your current 4-digit PIN to continue</string>
+    <string name="pin_error_wrong">Incorrect PIN code. Please try again.</string>
+    <string name="pin_error_mismatch">PIN codes do not match. Please try again.</string>
+    <string name="pin_enabled_msg">PIN lock enabled</string>
+    <string name="pin_changed_msg">PIN code updated</string>
+    <string name="pin_disabled_msg">PIN lock disabled</string>
+    <string name="pin_forgot_logout">Forgot PIN? Log out</string>
+    <string name="pin_forgot_dialog_title">Forgot PIN code?</string>
+    <string name="pin_forgot_dialog_msg">Logging out will turn off the PIN lock on this device. You can log back in with your phone number and password.</string>
+    <string name="register_phone_exists_title">Phone number already registered</string>
+    <string name="register_phone_exists_msg">This phone number is already associated with a CocoTalk account. Please log in or use Forgot password.</string>
+    <string name="register_switch_to_login">Go to Log in</string>
+    <string name="error_phone_not_registered">This phone number is not registered yet. Please create a new account.</string>
 </resources>

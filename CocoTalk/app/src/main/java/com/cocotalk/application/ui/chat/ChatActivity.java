@@ -89,7 +89,9 @@ public class ChatActivity extends AppCompatActivity {
     private String conversationId;
     @Nullable
     private ListenerRegistration blockStateListener;
-    private boolean isBlockedEitherWay;
+    private boolean iBlockedOther;
+    private boolean otherBlockedMe;
+    private boolean otherUserDeleted;
 
     // Trình chọn ảnh từ thiết bị
     private final ActivityResultLauncher<String[]> imagePicker =
@@ -379,11 +381,17 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void updateBlockUi(boolean iBlockedThem, boolean theyBlockedMe) {
-        if (binding == null || isFinishing() || isDestroyed()) return;
-        isBlockedEitherWay = iBlockedThem || theyBlockedMe;
+        this.iBlockedOther = iBlockedThem;
+        this.otherBlockedMe = theyBlockedMe;
+        refreshChatRestrictionUi();
+    }
 
-        binding.inputBar.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
-        if (isBlockedEitherWay) {
+    private void refreshChatRestrictionUi() {
+        if (binding == null || isFinishing() || isDestroyed()) return;
+        boolean restricted = otherUserDeleted || iBlockedOther || otherBlockedMe;
+
+        binding.inputBar.setVisibility(restricted ? View.GONE : View.VISIBLE);
+        if (restricted) {
             binding.rvStickers.setVisibility(View.GONE);
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null && binding.edtMessage.getWindowToken() != null) {
@@ -391,23 +399,26 @@ public class ChatActivity extends AppCompatActivity {
             }
         }
 
-        // Ẩn nút gọi thoại / gọi video khi đã chặn hoặc bị chặn
-        binding.callVoiceContainer.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
-        binding.callVideoContainer.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
+        // Ẩn nút gọi thoại / gọi video khi tài khoản đã bị xóa hoặc đang bị chặn
+        binding.callVoiceContainer.setVisibility(restricted ? View.GONE : View.VISIBLE);
+        binding.callVideoContainer.setVisibility(restricted ? View.GONE : View.VISIBLE);
 
-        // Ẩn trạng thái online / hoạt động gần đây khi bị chặn
-        if (theyBlockedMe) {
+        // Ẩn trạng thái online / hoạt động gần đây khi tài khoản đã xóa hoặc bị chặn
+        if (otherUserDeleted || otherBlockedMe) {
             binding.viewOnline.setVisibility(View.GONE);
             binding.tvStatus.setVisibility(View.GONE);
         }
 
-        if (!isBlockedEitherWay) {
+        if (!restricted) {
             binding.blockedBanner.setVisibility(View.GONE);
             return;
         }
 
         binding.blockedBanner.setVisibility(View.VISIBLE);
-        if (iBlockedThem) {
+        if (otherUserDeleted) {
+            binding.tvBlockedMessage.setText(R.string.chat_user_deleted);
+            binding.btnUnblockInChat.setVisibility(View.GONE);
+        } else if (iBlockedOther) {
             binding.tvBlockedMessage.setText(R.string.chat_blocked_by_me);
             binding.btnUnblockInChat.setVisibility(View.VISIBLE);
         } else {
@@ -1009,13 +1020,15 @@ public class ChatActivity extends AppCompatActivity {
         adapter.setOtherUser(user);
 
         if (user == null) {
-
+            otherUserDeleted = true;
             binding.tvStatus.setVisibility(View.GONE);
-
             binding.viewOnline.setVisibility(View.GONE);
-
+            refreshChatRestrictionUi();
             return;
         }
+
+        otherUserDeleted = false;
+        refreshChatRestrictionUi();
 
         if (user.getDisplayName() != null
                 && !user.getDisplayName().trim().isEmpty()) {
@@ -1032,6 +1045,12 @@ public class ChatActivity extends AppCompatActivity {
                 title,
                 user.getAvatarUrl()
         );
+
+        if (otherBlockedMe) {
+            binding.tvStatus.setVisibility(View.GONE);
+            binding.viewOnline.setVisibility(View.GONE);
+            return;
+        }
 
         binding.tvStatus.setVisibility(View.VISIBLE);
 

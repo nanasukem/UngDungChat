@@ -56,6 +56,7 @@ public class SplashActivity extends AppCompatActivity {
                 if (user != null && user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty()) {
                     userRepo.updateOnlineStatus(uid, true);
                     userRepo.refreshFcmToken(uid);
+                    userRepo.backfillAllPhoneIndexes();
                     navigateTo(MainActivity.class);
                 } else {
                     navigateTo(CreateProfileActivity.class);

@@ -173,6 +173,37 @@ public class AuthRepo {
                 });
     }
 
+    public interface ExistsCallback {
+        void onResult(boolean exists);
+    }
+
+    public boolean currentUserHasPasswordProvider() {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+        if (user == null) return false;
+        for (UserInfo info : user.getProviderData()) {
+            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Kiểm tra trước khi gửi OTP xem SĐT đã từng liên kết mật khẩu trên Firebase Auth chưa.
+     */
+    @SuppressWarnings("deprecation")
+    public void checkPhonePasswordExists(@NonNull String normalizedPhone, @NonNull ExistsCallback callback) {
+        String email = phoneToSyntheticEmail(normalizedPhone);
+        firebaseAuth.fetchSignInMethodsForEmail(email)
+                .addOnSuccessListener(result -> {
+                    boolean exists = result != null
+                            && result.getSignInMethods() != null
+                            && !result.getSignInMethods().isEmpty();
+                    callback.onResult(exists);
+                })
+                .addOnFailureListener(e -> callback.onResult(false));
+    }
+
     public void signOut() {
         firebaseAuth.signOut();
     }

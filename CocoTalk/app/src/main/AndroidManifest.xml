@@ -83,6 +83,10 @@
             android:name=".ui.settings.BlockedUsersActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.settings.PinLockActivity"
+            android:exported="false" />
+
         <!-- Màn hình Chat -->
         <activity
             android:name=".ui.chat.ChatActivity"

@@ -10,6 +10,8 @@ import androidx.annotation.Nullable;
 
 import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.notification.MessageNotifier;
+import com.cocotalk.application.ui.settings.PinLockActivity;
+import com.cocotalk.application.utils.AppLockHelper;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.ThemeHelper;
 import com.google.firebase.FirebaseApp;
@@ -64,6 +66,9 @@ public class CocoTalkApp extends Application {
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
             if (startedActivities++ == 0) setOnline(true);
+            if (AppLockHelper.shouldRequireUnlock(activity)) {
+                PinLockActivity.startUnlock(activity);
+            }
         }
 
         @Override
@@ -71,6 +76,7 @@ public class CocoTalkApp extends Application {
             startedActivities = Math.max(0, startedActivities - 1);
             if (startedActivities == 0 && !activity.isChangingConfigurations()) {
                 setOnline(false);
+                AppLockHelper.lockSession();
             }
         }
 

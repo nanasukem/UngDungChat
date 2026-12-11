@@ -3,6 +3,7 @@ package com.cocotalk.application.utils;
 public class Constants {
     // Collections Firestore
     public static final String KEY_COLLECTION_USERS = "users";
+    public static final String KEY_COLLECTION_PHONE_INDEX = "phone_index"; // phone_index/{+84...} kiểm tra SĐT đã đăng ký trước khi gửi OTP
     public static final String KEY_SUBCOLLECTION_FRIENDS = "friends"; // users/{uid}/friends
     public static final String KEY_SUBCOLLECTION_LABELS = "labels"; // users/{uid}/labels (thẻ phân loại riêng mỗi người)
     public static final String KEY_COLLECTION_CONVERSATIONS = "conversations";
