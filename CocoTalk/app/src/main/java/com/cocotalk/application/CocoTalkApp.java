@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.notification.MessageNotifier;
 import com.cocotalk.application.utils.LocaleHelper;
+import com.cocotalk.application.utils.ThemeHelper;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -24,6 +25,7 @@ public class CocoTalkApp extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        ThemeHelper.applySavedTheme(this);
         FirebaseApp.initializeApp(this);
         registerActivityLifecycleCallbacks(new PresenceTracker());
         startMessageNotifications();

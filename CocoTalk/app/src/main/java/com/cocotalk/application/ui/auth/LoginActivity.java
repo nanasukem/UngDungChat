@@ -61,6 +61,15 @@ public class LoginActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        // Khi quay lại từ OtpActivity (bấm "Đổi số điện thoại khác"), hủy mọi trạng thái chờ OTP cũ
+        if (viewModel != null) {
+            viewModel.cancelPendingOtp();
+        }
+    }
+
     private void setupListeners() {
         binding.btnLanguage.setOnClickListener(v -> showLanguagePicker());
 
@@ -109,6 +118,7 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void navigateBackFromInputStep() {
+        viewModel.cancelPendingOtp();
         if (currentMode == MODE_FORGOT_PASSWORD) {
             showInputStep(MODE_LOGIN, false);
         } else {

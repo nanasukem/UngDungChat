@@ -27,6 +27,7 @@ public final class MessageText {
     public static final String SYS_ADD = "add";
     public static final String SYS_REMOVE = "remove";
     public static final String SYS_LEAVE = "leave";
+    public static final String SYS_TRANSFER_ADMIN = "transfer_admin";
     public static final String SYS_RENAME = "rename";
     public static final String SYS_AVATAR = "avatar";               // đổi ảnh nhóm
     public static final String SYS_AVATAR_REMOVE = "avatar_remove"; // gỡ ảnh nhóm
@@ -161,6 +162,8 @@ public final class MessageText {
                 return context.getString(R.string.sys_group_removed, actor, targets);
             case SYS_LEAVE:
                 return context.getString(R.string.sys_group_left, actor);
+            case SYS_TRANSFER_ADMIN:
+                return context.getString(R.string.sys_group_transfer_admin, actor, targets);
             case SYS_RENAME:
                 return context.getString(R.string.sys_group_renamed, actor, group);
             case SYS_AVATAR:

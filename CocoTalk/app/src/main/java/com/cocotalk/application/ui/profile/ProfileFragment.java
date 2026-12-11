@@ -22,6 +22,7 @@ import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.databinding.FragmentProfileBinding;
 import com.cocotalk.application.ui.auth.LoginActivity;
+import com.cocotalk.application.ui.settings.SettingsActivity;
 import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
@@ -41,6 +42,17 @@ public class ProfileFragment extends Fragment {
                     uri -> {
                         if (uri != null) {
                             handleAvatarPicked(uri);
+                        }
+                    }
+            );
+
+    private final ActivityResultLauncher<Intent> settingsLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() == SettingsActivity.RESULT_LANGUAGE_CHANGED
+                                && getActivity() != null) {
+                            requireActivity().recreate();
                         }
                     }
             );
@@ -100,6 +112,7 @@ public class ProfileFragment extends Fragment {
 
     private void setupListeners() {
         binding.btnTopEdit.setOnClickListener(v -> openEditProfile());
+        binding.btnTopSettings.setOnClickListener(v -> openSettings());
         binding.profileIdentity.setOnClickListener(v -> openEditProfile());
         binding.actionEditProfile.setOnClickListener(v -> openEditProfile());
 
@@ -107,8 +120,10 @@ public class ProfileFragment extends Fragment {
         binding.actionChangeAvatar.setOnClickListener(v -> showAvatarOptions());
 
         binding.rowLanguage.setOnClickListener(v -> showLanguagePicker());
+        binding.rowSettings.setOnClickListener(v -> openSettings());
 
         binding.actionLogout.setOnClickListener(v -> confirmLogout());
+        updateLanguageLabel();
     }
 
     private void observeViewModel() {
@@ -218,6 +233,24 @@ public class ProfileFragment extends Fragment {
         startActivity(intent);
     }
 
+    private void openSettings() {
+        if (getContext() == null) return;
+        Intent intent = new Intent(requireContext(), SettingsActivity.class);
+        settingsLauncher.launch(intent);
+    }
+
+    private void updateLanguageLabel() {
+        if (binding == null || getContext() == null) return;
+        String current = LocaleHelper.getLanguage(requireContext());
+        if (LocaleHelper.LANG_VI.equals(current)) {
+            binding.tvLanguageValue.setText("Tiếng Việt");
+        } else if (LocaleHelper.LANG_EN.equals(current)) {
+            binding.tvLanguageValue.setText("English");
+        } else {
+            binding.tvLanguageValue.setText(R.string.lang_system);
+        }
+    }
+
     /** Chọn ngôn ngữ ngay trong app (giống nút ngôn ngữ ở màn hình đăng nhập). */
     private void showLanguagePicker() {
         if (getContext() == null) return;
@@ -234,6 +267,10 @@ public class ProfileFragment extends Fragment {
                     dialog.dismiss();
                     if (!codes[which].equals(current)) {
                         LocaleHelper.changeLanguage(requireContext(), codes[which]);
+                        String uid = authRepo.getCurrentUid();
+                        if (uid != null) {
+                            userRepo.updateLanguage(uid, LocaleHelper.getResolvedLanguage(requireContext()));
+                        }
                         requireActivity().recreate();
                     }
                 })

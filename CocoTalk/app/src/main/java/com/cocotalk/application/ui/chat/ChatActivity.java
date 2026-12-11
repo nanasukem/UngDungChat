@@ -37,7 +37,9 @@ import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.ChatRepo;
+import com.cocotalk.application.data.repository.FriendRepo;
 import com.cocotalk.application.databinding.ActivityChatBinding;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.LocaleHelper;
@@ -85,6 +87,9 @@ public class ChatActivity extends AppCompatActivity {
     @Nullable
     private String otherRealName;
     private String conversationId;
+    @Nullable
+    private ListenerRegistration blockStateListener;
+    private boolean isBlockedEitherWay;
 
     // Trình chọn ảnh từ thiết bị
     private final ActivityResultLauncher<String[]> imagePicker =
@@ -309,6 +314,7 @@ public class ChatActivity extends AppCompatActivity {
             setupGroup();
         } else {
             setupDirectNicknames();
+            setupBlockListener(myUid);
         }
 
         viewModel.getError().observe(this, msg -> {
@@ -340,11 +346,74 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
 
+        if (blockStateListener != null) {
+            blockStateListener.remove();
+            blockStateListener = null;
+        }
+
         if (binding != null) {
             binding.rvMessages.removeCallbacks(typingRecheck);
         }
 
         super.onDestroy();
+    }
+
+    private void setupBlockListener(@NonNull String myUid) {
+        if (otherUid == null || SampleData.ENABLED) return;
+        FriendRepo friendRepo = new FriendRepo();
+        binding.btnUnblockInChat.setOnClickListener(v ->
+                friendRepo.unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
+                    @Override
+                    public void onSuccess() {
+                        Toast.makeText(ChatActivity.this, R.string.msg_user_unblocked, Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        if (message != null) {
+                            Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }));
+        blockStateListener = friendRepo.listenBlockState(myUid, otherUid, this::updateBlockUi);
+    }
+
+    private void updateBlockUi(boolean iBlockedThem, boolean theyBlockedMe) {
+        if (binding == null || isFinishing() || isDestroyed()) return;
+        isBlockedEitherWay = iBlockedThem || theyBlockedMe;
+
+        binding.inputBar.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
+        if (isBlockedEitherWay) {
+            binding.rvStickers.setVisibility(View.GONE);
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && binding.edtMessage.getWindowToken() != null) {
+                imm.hideSoftInputFromWindow(binding.edtMessage.getWindowToken(), 0);
+            }
+        }
+
+        // Ẩn nút gọi thoại / gọi video khi đã chặn hoặc bị chặn
+        binding.callVoiceContainer.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
+        binding.callVideoContainer.setVisibility(isBlockedEitherWay ? View.GONE : View.VISIBLE);
+
+        // Ẩn trạng thái online / hoạt động gần đây khi bị chặn
+        if (theyBlockedMe) {
+            binding.viewOnline.setVisibility(View.GONE);
+            binding.tvStatus.setVisibility(View.GONE);
+        }
+
+        if (!isBlockedEitherWay) {
+            binding.blockedBanner.setVisibility(View.GONE);
+            return;
+        }
+
+        binding.blockedBanner.setVisibility(View.VISIBLE);
+        if (iBlockedThem) {
+            binding.tvBlockedMessage.setText(R.string.chat_blocked_by_me);
+            binding.btnUnblockInChat.setVisibility(View.VISIBLE);
+        } else {
+            binding.tvBlockedMessage.setText(R.string.chat_blocked_by_other);
+            binding.btnUnblockInChat.setVisibility(View.GONE);
+        }
     }
 
     // ===================== ĐANG NHẬP =====================

@@ -68,6 +68,21 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Màn hình tìm kiếm người dùng -->
+        <activity
+            android:name=".ui.search.SearchUserActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Màn hình cài đặt & danh sách đã chặn -->
+        <activity
+            android:name=".ui.settings.SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.settings.BlockedUsersActivity"
+            android:exported="false" />
+
         <!-- Màn hình Chat -->
         <activity
             android:name=".ui.chat.ChatActivity"

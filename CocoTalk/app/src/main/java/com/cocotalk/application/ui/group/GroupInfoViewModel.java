@@ -47,6 +47,7 @@ public class GroupInfoViewModel extends ViewModel {
     private ListenerRegistration registration;
     private String conversationId;
     private String myUid;
+    private boolean leavingOrDisbanding;
 
     public LiveData<Conversation> getGroup() { return group; }
     public LiveData<Map<String, User>> getUsers() { return users; }
@@ -72,6 +73,12 @@ public class GroupInfoViewModel extends ViewModel {
 
             @Override
             public void onError(String message) {
+                // Sau khi rời nhóm hoặc giải tán nhóm, Security Rules thu hồi quyền đọc
+                // nên listener sẽ báo PERMISSION_DENIED — không hiện lỗi giả mà đóng màn hình.
+                if (leavingOrDisbanding) {
+                    notMember.setValue(true);
+                    return;
+                }
                 error.setValue(message);
             }
         });
@@ -111,6 +118,12 @@ public class GroupInfoViewModel extends ViewModel {
         return g != null && g.getAdmins() != null && g.getAdmins().contains(myUid);
     }
 
+    public boolean isSoleAdmin() {
+        Conversation g = group.getValue();
+        if (g == null || g.getAdmins() == null || g.getMembers() == null) return false;
+        return g.getAdmins().contains(myUid) && g.getAdmins().size() == 1 && g.getMembers().size() > 1;
+    }
+
     public int memberCount() {
         Conversation g = group.getValue();
         return g != null && g.getMembers() != null ? g.getMembers().size() : 0;
@@ -122,7 +135,50 @@ public class GroupInfoViewModel extends ViewModel {
     }
 
     public void leaveGroup() {
-        groupRepo.leaveGroup(conversationId, myUid, myName(), callback(null));
+        leaveGroup(null, null);
+    }
+
+    public void leaveGroup(@Nullable String newAdminUid, @Nullable String newAdminName) {
+        leavingOrDisbanding = true;
+        groupRepo.leaveGroup(conversationId, myUid, myName(), newAdminUid, newAdminName,
+                new ChatRepo.CompleteCallback() {
+                    @Override
+                    public void onSuccess() {
+                        detachListener();
+                        notMember.postValue(true);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        leavingOrDisbanding = false;
+                        error.postValue(message);
+                    }
+                });
+    }
+
+    public void disbandGroup() {
+        leavingOrDisbanding = true;
+        groupRepo.disbandGroup(conversationId, myUid, new ChatRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                detachListener();
+                toastRes.postValue(R.string.group_disbanded_msg);
+                notMember.postValue(true);
+            }
+
+            @Override
+            public void onError(String message) {
+                leavingOrDisbanding = false;
+                error.postValue(message);
+            }
+        });
+    }
+
+    private void detachListener() {
+        if (registration != null) {
+            registration.remove();
+            registration = null;
+        }
     }
 
     public void renameGroup(@NonNull String newName) {

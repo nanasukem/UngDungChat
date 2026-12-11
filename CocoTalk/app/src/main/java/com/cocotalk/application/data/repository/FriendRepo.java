@@ -52,6 +52,15 @@ public class FriendRepo {
         void onError(String message);
     }
 
+    public interface BlockedListCallback {
+        void onResult(@NonNull List<FriendItem> blockedUsers);
+        void onError(String message);
+    }
+
+    public interface BlockStateCallback {
+        void onState(boolean iBlockedThem, boolean theyBlockedMe);
+    }
+
     public FriendRepo() {
         this.db = FirebaseFirestore.getInstance();
     }
@@ -271,6 +280,180 @@ public class FriendRepo {
                          @NonNull String friendUid,
                          @NonNull CompleteCallback callback) {
         declineOrCancelFriendRequest(currentUid, friendUid, callback);
+    }
+
+    /**
+     * Đặt hoặc gỡ nickname lưu ở phía currentUid.
+     */
+    public void updateFriendNickname(@NonNull String currentUid,
+                                     @NonNull String friendUid,
+                                     @NonNull String nickname,
+                                     @NonNull CompleteCallback callback) {
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(currentUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(friendUid)
+                .update("nickname", nickname.trim())
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    /**
+     * Chặn người dùng:
+     * - currentUid: ghi status = blocked, senderUid = currentUid quản lý trong danh sách đã chặn.
+     * - targetUid: xóa quan hệ bạn bè/lời mời nếu chưa phải trạng thái blocked.
+     */
+    public void blockUser(@NonNull String currentUid,
+                          @NonNull String targetUid,
+                          @NonNull CompleteCallback callback) {
+        long now = System.currentTimeMillis();
+        DocumentReference myFriendRef = db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(currentUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(targetUid);
+
+        DocumentReference theirFriendRef = db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(targetUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(currentUid);
+
+        FriendRequest blockedRecord = new FriendRequest(
+                targetUid,
+                currentUid,
+                Constants.FRIEND_STATUS_BLOCKED,
+                "",
+                now
+        );
+
+        theirFriendRef.get().addOnCompleteListener(task -> {
+            WriteBatch batch = db.batch();
+            batch.set(myFriendRef, blockedRecord);
+            if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
+                String theirStatus = task.getResult().getString("status");
+                if (!Constants.FRIEND_STATUS_BLOCKED.equals(theirStatus)) {
+                    batch.delete(theirFriendRef);
+                }
+            }
+            batch.commit()
+                    .addOnSuccessListener(unused -> callback.onSuccess())
+                    .addOnFailureListener(e -> callback.onError(e.getMessage()));
+        });
+    }
+
+    /**
+     * Lắng nghe realtime trạng thái chặn 2 chiều giữa myUid và otherUid cho màn hình Chat 1-1.
+     */
+    public ListenerRegistration listenBlockState(@NonNull String myUid,
+                                                 @NonNull String otherUid,
+                                                 @NonNull BlockStateCallback callback) {
+        final boolean[] state = new boolean[]{false, false}; // [0]=iBlockedThem, [1]=theyBlockedMe
+
+        ListenerRegistration r1 = db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(myUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(otherUid)
+                .addSnapshotListener((snap, error) -> {
+                    if (error != null) return;
+                    state[0] = snap != null && snap.exists()
+                            && Constants.FRIEND_STATUS_BLOCKED.equals(snap.getString("status"));
+                    callback.onState(state[0], state[1]);
+                });
+
+        ListenerRegistration r2 = db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(otherUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(myUid)
+                .addSnapshotListener((snap, error) -> {
+                    if (error != null) return;
+                    state[1] = snap != null && snap.exists()
+                            && Constants.FRIEND_STATUS_BLOCKED.equals(snap.getString("status"));
+                    callback.onState(state[0], state[1]);
+                });
+
+        return () -> {
+            r1.remove();
+            r2.remove();
+        };
+    }
+
+    /**
+     * Bỏ chặn người dùng: xóa bản ghi blocked ở users/{currentUid}/friends/{targetUid}.
+     */
+    public void unblockUser(@NonNull String currentUid,
+                            @NonNull String targetUid,
+                            @NonNull CompleteCallback callback) {
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(currentUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(targetUid)
+                .delete()
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    /**
+     * Lắng nghe realtime danh sách người dùng đã chặn bởi currentUid.
+     */
+    public ListenerRegistration listenBlockedUsers(@NonNull String currentUid,
+                                                   @NonNull BlockedListCallback callback) {
+        return db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(currentUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .whereEqualTo("status", Constants.FRIEND_STATUS_BLOCKED)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        callback.onError(error.getMessage());
+                        return;
+                    }
+                    if (snapshots == null || snapshots.isEmpty()) {
+                        callback.onResult(new ArrayList<>());
+                        return;
+                    }
+
+                    List<FriendRequest> rawList = new ArrayList<>();
+                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                        FriendRequest req = doc.toObject(FriendRequest.class);
+                        if (req != null) {
+                            if (req.getFriendUid() == null || req.getFriendUid().isEmpty()) {
+                                req.setFriendUid(doc.getId());
+                            }
+                            rawList.add(req);
+                        }
+                    }
+
+                    if (rawList.isEmpty()) {
+                        callback.onResult(new ArrayList<>());
+                        return;
+                    }
+
+                    List<FriendItem> blocked = new ArrayList<>();
+                    AtomicInteger remaining = new AtomicInteger(rawList.size());
+
+                    for (FriendRequest req : rawList) {
+                        String otherUid = req.getFriendUid();
+                        db.collection(Constants.KEY_COLLECTION_USERS)
+                                .document(otherUid)
+                                .get()
+                                .addOnCompleteListener(task -> {
+                                    User user = null;
+                                    if (task.isSuccessful() && task.getResult() != null && task.getResult().exists()) {
+                                        user = UserRepo.parseUserSnapshot(task.getResult());
+                                    }
+                                    if (user == null) {
+                                        user = new User(otherUid, "", otherUid, "");
+                                        user.setOnline(false);
+                                    }
+                                    synchronized (rawList) {
+                                        blocked.add(new FriendItem(req, user));
+                                    }
+                                    if (remaining.decrementAndGet() == 0) {
+                                        Collections.sort(blocked, (a, b) ->
+                                                Long.compare(b.getRequest().getCreatedAt(), a.getRequest().getCreatedAt()));
+                                        callback.onResult(blocked);
+                                    }
+                                });
+                    }
+                });
     }
 
     private static String effectiveName(@NonNull FriendItem item) {

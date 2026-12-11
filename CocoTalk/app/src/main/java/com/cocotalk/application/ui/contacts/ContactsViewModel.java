@@ -108,6 +108,39 @@ public class ContactsViewModel extends ViewModel {
         });
     }
 
+    public void updateNickname(@NonNull String currentUid,
+                               @NonNull String friendUid,
+                               @NonNull String nickname) {
+        friendRepo.updateFriendNickname(currentUid, friendUid, nickname, new FriendRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                boolean removed = nickname.trim().isEmpty();
+                toastMessageRes.postValue(removed
+                        ? R.string.msg_friend_nickname_removed
+                        : R.string.msg_friend_nickname_updated);
+            }
+
+            @Override
+            public void onError(String message) {
+                errorMessage.postValue(message);
+            }
+        });
+    }
+
+    public void blockUser(@NonNull String currentUid, @NonNull String friendUid) {
+        friendRepo.blockUser(currentUid, friendUid, new FriendRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                toastMessageRes.postValue(R.string.msg_user_blocked);
+            }
+
+            @Override
+            public void onError(String message) {
+                errorMessage.postValue(message);
+            }
+        });
+    }
+
     public void clearToast() {
         toastMessageRes.setValue(null);
     }

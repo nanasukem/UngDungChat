@@ -7,9 +7,9 @@
         android:title="@string/action_new_group"
         app:showAsAction="always" />
     <item
-        android:id="@+id/action_search"
-        android:icon="@drawable/ic_search"
-        android:title="@string/action_search"
+        android:id="@+id/action_groups"
+        android:icon="@drawable/ic_people"
+        android:title="@string/action_my_groups"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_filter"

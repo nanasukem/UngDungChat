@@ -44,6 +44,7 @@ public class ConversationsViewModel extends ViewModel {
     private boolean filterUnreadOnly;
     private final Set<String> filterLabelIds = new HashSet<>();
     private boolean filterStrangers;
+    private boolean filterGroupsOnly;
 
     private final Map<String, User> userCache = new HashMap<>();
     private final Set<String> loadingUids = new HashSet<>();
@@ -63,11 +64,14 @@ public class ConversationsViewModel extends ViewModel {
     @NonNull public Set<String> getFilterLabelIds() { return filterLabelIds; }
     public boolean isFilterStrangers() { return filterStrangers; }
     public void setFilterStrangers(boolean value) { filterStrangers = value; }
+    public boolean isFilterGroupsOnly() { return filterGroupsOnly; }
+    public void setFilterGroupsOnly(boolean value) { filterGroupsOnly = value; }
 
     public void clearFilters() {
         filterUnreadOnly = false;
         filterLabelIds.clear();
         filterStrangers = false;
+        filterGroupsOnly = false;
     }
 
     public void start(@NonNull String uid) {

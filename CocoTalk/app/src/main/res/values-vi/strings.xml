@@ -327,4 +327,85 @@
     <string name="sys_nickname_set_self">%1$s đã đặt biệt danh của mình là \"%2$s\"</string>
     <string name="sys_nickname_cleared">%1$s đã gỡ biệt danh của %2$s</string>
     <string name="sys_nickname_cleared_self">%1$s đã gỡ biệt danh của mình</string>
+
+    <!-- Tìm kiếm người dùng & Màn hình Cài đặt -->
+    <string name="search_user_title">Tìm kiếm người dùng</string>
+    <string name="search_user_hint">Tìm theo tên hoặc số điện thoại…</string>
+    <string name="search_user_prompt">Nhập tên hiển thị hoặc số điện thoại để tìm người dùng trên CocoTalk</string>
+    <string name="search_user_empty">Không tìm thấy người dùng nào khớp với \"%1$s\"</string>
+    <string name="search_user_section_friends">Bạn bè</string>
+    <string name="search_user_section_others">Người dùng khác</string>
+    <string name="search_user_results_count">Kết quả (%1$d)</string>
+    <string name="cd_clear_search">Xóa từ khóa</string>
+
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_open">Cài đặt</string>
+    <string name="settings_open_desc">Ngôn ngữ, thông báo, bảo mật &amp; thông tin ứng dụng</string>
+    <string name="settings_section_account">Tài khoản &amp; Bảo mật</string>
+    <string name="settings_section_preferences">Ngôn ngữ &amp; Hiển thị</string>
+    <string name="settings_section_notifications">Thông báo</string>
+    <string name="settings_section_about">Thông tin ứng dụng</string>
+    <string name="settings_change_password">Đổi mật khẩu</string>
+    <string name="settings_change_password_desc">Cập nhật mật khẩu đăng nhập tài khoản</string>
+    <string name="settings_notifications_messages">Thông báo tin nhắn</string>
+    <string name="settings_notifications_enabled">Đang bật</string>
+    <string name="settings_notifications_disabled">Đang tắt</string>
+    <string name="settings_notifications_desc">Mở cài đặt thông báo hệ thống cho CocoTalk</string>
+    <string name="settings_language_desc">Chọn ngôn ngữ hiển thị (Tiếng Việt / Tiếng Anh)</string>
+    <string name="settings_app_version">Phiên bản</string>
+    <string name="settings_about_app">Giới thiệu CocoTalk</string>
+    <string name="settings_about_desc">Ứng dụng nhắn tin nhanh, đơn giản và bảo mật</string>
+    <string name="settings_about_dialog_msg">CocoTalk v%1$s\n\nỨng dụng nhắn tin Android xây dựng bằng Java, kiến trúc MVVM và Firebase.</string>
+    <string name="msg_language_updated">Đã cập nhật ngôn ngữ</string>
+    <string name="action_ok">Đóng</string>
+
+    <!-- Tên gợi nhớ, Chặn người dùng, Chế độ tối -->
+    <string name="contacts_action_set_nickname">Đặt tên gợi nhớ</string>
+    <string name="contacts_nickname_dialog_title">Tên gợi nhớ</string>
+    <string name="contacts_nickname_dialog_msg">Tên gợi nhớ chỉ hiển thị riêng với bạn trong danh bạ.</string>
+    <string name="contacts_nickname_hint">Tên gợi nhớ cho %1$s</string>
+    <string name="msg_friend_nickname_updated">Đã cập nhật tên gợi nhớ</string>
+    <string name="msg_friend_nickname_removed">Đã gỡ tên gợi nhớ</string>
+
+    <string name="contacts_action_block">Chặn người dùng</string>
+    <string name="contacts_block_confirm_title">Chặn người dùng?</string>
+    <string name="contacts_block_confirm_msg">Bạn có chắc chắn muốn chặn %1$s không? Người này sẽ bị xóa khỏi danh sách bạn bè.</string>
+    <string name="msg_user_blocked">Đã chặn người dùng</string>
+    <string name="msg_user_unblocked">Đã bỏ chặn người dùng</string>
+
+    <string name="settings_blocked_users">Danh sách đã chặn</string>
+    <string name="settings_blocked_users_desc">Xem và bỏ chặn các tài khoản bạn đã chặn</string>
+    <string name="blocked_users_title">Danh sách đã chặn</string>
+    <string name="blocked_users_empty">Bạn chưa chặn người dùng nào</string>
+    <string name="blocked_btn_unblock">Bỏ chặn</string>
+    <string name="blocked_unblock_confirm_title">Bỏ chặn người dùng?</string>
+    <string name="blocked_unblock_confirm_msg">Bạn có muốn bỏ chặn %1$s để có thể tìm kiếm và kết bạn lại không?</string>
+
+    <string name="settings_theme">Giao diện</string>
+    <string name="settings_theme_desc">Chọn chế độ Sáng, Tối hoặc theo hệ thống</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="action_my_groups">Nhóm của tôi</string>
+    <string name="filter_groups">Nhóm</string>
+    <string name="group_transfer_admin_title">Chọn trưởng nhóm mới trước khi rời</string>
+    <string name="group_transfer_and_leave">Truyền quyền &amp; rời nhóm</string>
+    <string name="group_disband">Giải tán nhóm</string>
+    <string name="group_disband_confirm_title">Giải tán nhóm?</string>
+    <string name="group_disband_confirm_msg">Tất cả thành viên sẽ bị xóa và nhóm này sẽ bị giải tán vĩnh viễn.</string>
+    <string name="group_disbanded_msg">Đã giải tán nhóm</string>
+    <string name="sys_group_transfer_admin">%1$s đã bổ nhiệm %2$s làm trưởng nhóm và rời nhóm</string>
+    <string name="error_otp_timeout">Hết thời gian chờ gửi mã OTP. Vui lòng thử lại.</string>
+    <string name="settings_delete_account">Xóa tài khoản</string>
+    <string name="settings_delete_account_desc">Xóa vĩnh viễn tài khoản và dữ liệu cá nhân</string>
+    <string name="delete_account_confirm_title">Xóa tài khoản?</string>
+    <string name="delete_account_confirm_msg">Tài khoản và hồ sơ của bạn trên CocoTalk sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn muốn tiếp tục không?</string>
+    <string name="delete_account_reauth_title">Xác nhận mật khẩu</string>
+    <string name="delete_account_reauth_msg">Vì lý do bảo mật, vui lòng nhập mật khẩu để xác nhận xóa tài khoản.</string>
+    <string name="delete_account_relogin_required">Vui lòng đăng xuất và đăng nhập lại trước khi xóa tài khoản.</string>
+    <string name="msg_account_deleted">Đã xóa tài khoản thành công</string>
+    <string name="error_delete_account_failed">Không thể xóa tài khoản. Vui lòng thử lại.</string>
+    <string name="conversations_action_unblock">Bỏ chặn người dùng</string>
+    <string name="chat_blocked_by_me">Bạn đã chặn người dùng này. Bỏ chặn để tiếp tục nhắn tin.</string>
+    <string name="chat_blocked_by_other">Bạn không thể nhắn tin hoặc gọi điện vì đã bị người dùng này chặn.</string>
 </resources>

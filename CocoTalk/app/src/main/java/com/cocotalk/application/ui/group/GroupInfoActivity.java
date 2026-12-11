@@ -21,11 +21,17 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.Conversation;
+import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.databinding.ActivityGroupInfoBinding;
+import com.cocotalk.application.ui.main.MainActivity;
 import com.cocotalk.application.utils.AvatarUtils;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Màn hình Thông tin nhóm:
@@ -44,6 +50,7 @@ public class GroupInfoActivity extends AppCompatActivity {
     private GroupInfoViewModel viewModel;
     private GroupMemberAdapter adapter;
     private String conversationId;
+    private String myUid;
     private boolean leaving;
 
     // Chọn ảnh nhóm mới từ thiết bị
@@ -72,7 +79,7 @@ public class GroupInfoActivity extends AppCompatActivity {
         binding = ActivityGroupInfoBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        String myUid = new AuthRepo().getCurrentUid();
+        myUid = new AuthRepo().getCurrentUid();
         conversationId = getIntent().getStringExtra(EXTRA_CONVERSATION_ID);
         if (myUid == null || conversationId == null) {
             Toast.makeText(this, R.string.msg_not_logged_in, Toast.LENGTH_SHORT).show();
@@ -91,6 +98,7 @@ public class GroupInfoActivity extends AppCompatActivity {
                     g != null ? g.getMembers() : null);
         });
         binding.btnLeave.setOnClickListener(v -> confirmLeave());
+        binding.btnDisband.setOnClickListener(v -> confirmDisband());
         binding.tvGroupName.setOnClickListener(v -> showRenameDialog());
         // Bấm vào bất kỳ đâu trên vòng tròn ảnh (ảnh, chữ cái, biểu tượng máy ảnh) đều mở chọn ảnh
         View.OnClickListener avatarClick = v -> showAvatarOptions();
@@ -127,6 +135,9 @@ public class GroupInfoActivity extends AppCompatActivity {
                 if (!leaving) {
                     Toast.makeText(this, R.string.group_removed_msg, Toast.LENGTH_SHORT).show();
                 }
+                Intent intent = new Intent(this, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(intent);
                 finish();
             }
         });
@@ -142,6 +153,7 @@ public class GroupInfoActivity extends AppCompatActivity {
         AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, name, g.getGroupAvatar());
         int count = g.getMembers() != null ? g.getMembers().size() : 0;
         binding.tvMemberCount.setText(getResources().getQuantityString(R.plurals.group_member_count, count, count));
+        binding.btnDisband.setVisibility(viewModel.isAdmin() ? View.VISIBLE : View.GONE);
         adapter.setNicknames(g.getNicknames());
         adapter.submit(g.getMembers(), g.getAdmins(), viewModel.getUsers().getValue());
     }
@@ -188,13 +200,83 @@ public class GroupInfoActivity extends AppCompatActivity {
 
     private void confirmLeave() {
         boolean last = viewModel.memberCount() <= 1;
+        if (last) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.group_leave)
+                    .setMessage(R.string.group_leave_confirm_last)
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.action_leave, (d, w) -> {
+                        leaving = true;
+                        viewModel.leaveGroup();
+                    })
+                    .show();
+            return;
+        }
+
+        // Nếu mình là trưởng nhóm duy nhất và vẫn còn thành viên khác → chọn người truyền quyền trước khi rời
+        if (viewModel.isSoleAdmin()) {
+            showTransferAdminAndLeaveDialog();
+            return;
+        }
+
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.group_leave)
-                .setMessage(last ? R.string.group_leave_confirm_last : R.string.group_leave_confirm)
+                .setMessage(R.string.group_leave_confirm)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_leave, (d, w) -> {
                     leaving = true;
                     viewModel.leaveGroup();
+                })
+                .show();
+    }
+
+    private void showTransferAdminAndLeaveDialog() {
+        Conversation g = viewModel.getGroup().getValue();
+        if (g == null || g.getMembers() == null) return;
+        Map<String, User> userMap = viewModel.getUsers().getValue();
+
+        List<String> candidateUids = new ArrayList<>();
+        List<String> candidateNames = new ArrayList<>();
+        for (String uid : g.getMembers()) {
+            if (uid == null || uid.equals(myUid)) continue;
+            candidateUids.add(uid);
+            String nick = g.nicknameOf(uid);
+            String realName = userMap != null ? GroupMemberAdapter.displayName(userMap.get(uid)) : "";
+            String label = (nick != null && !nick.isEmpty())
+                    ? nick
+                    : (!realName.isEmpty() ? realName : getString(R.string.unknown_user));
+            candidateNames.add(label);
+        }
+
+        if (candidateUids.isEmpty()) {
+            leaving = true;
+            viewModel.leaveGroup();
+            return;
+        }
+
+        final int[] selectedIndex = {0};
+        String[] labels = candidateNames.toArray(new String[0]);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.group_transfer_admin_title)
+                .setSingleChoiceItems(labels, 0, (dialog, which) -> selectedIndex[0] = which)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.group_transfer_and_leave, (dialog, which) -> {
+                    int idx = selectedIndex[0];
+                    leaving = true;
+                    viewModel.leaveGroup(candidateUids.get(idx), candidateNames.get(idx));
+                })
+                .show();
+    }
+
+    private void confirmDisband() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.group_disband_confirm_title)
+                .setMessage(R.string.group_disband_confirm_msg)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.group_disband, (d, w) -> {
+                    leaving = true;
+                    viewModel.disbandGroup();
                 })
                 .show();
     }

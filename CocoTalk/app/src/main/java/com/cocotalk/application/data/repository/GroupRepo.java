@@ -182,18 +182,37 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    // ===================== RỜI NHÓM =====================
+    // ===================== RỜI NHÓM & GIẢI TÁN NHÓM =====================
 
     /**
      * Tự rời nhóm. Nếu mình là trưởng nhóm duy nhất thì chuyển quyền cho thành viên kế tiếp.
-     * Nếu mình là người cuối cùng thì xóa luôn document nhóm.
+     * Nếu mình là người cuối cùng thì tự động giải tán (xóa document nhóm).
      */
     public void leaveGroup(@NonNull String conversationId,
                            @NonNull String myUid,
                            @NonNull String myName,
                            @NonNull ChatRepo.CompleteCallback callback) {
-        String text = orSomeone(myName) + " đã rời nhóm";
-        Map<String, Object> event = systemEvent(MessageText.SYS_LEAVE, myName, null, null);
+        leaveGroup(conversationId, myUid, myName, null, null, callback);
+    }
+
+    /**
+     * Tự rời nhóm kèm tùy chọn truyền quyền trưởng nhóm cho một thành viên chỉ định.
+     * Nếu mình là người cuối cùng thì tự động giải tán (xóa document nhóm).
+     */
+    public void leaveGroup(@NonNull String conversationId,
+                           @NonNull String myUid,
+                           @NonNull String myName,
+                           @Nullable String newAdminUid,
+                           @Nullable String newAdminName,
+                           @NonNull ChatRepo.CompleteCallback callback) {
+        boolean transferring = newAdminUid != null && !newAdminUid.isEmpty();
+        String text = transferring
+                ? orSomeone(myName) + " đã bổ nhiệm " + orSomeone(newAdminName) + " làm trưởng nhóm và rời nhóm"
+                : orSomeone(myName) + " đã rời nhóm";
+        Map<String, Object> event = transferring
+                ? systemEvent(MessageText.SYS_TRANSFER_ADMIN, myName,
+                        Collections.singletonList(orSomeone(newAdminName)), null)
+                : systemEvent(MessageText.SYS_LEAVE, myName, null, null);
         DocumentReference convRef = conversationRef(conversationId);
         DocumentReference msgRef = convRef.collection(Constants.KEY_SUBCOLLECTION_MESSAGES).document();
 
@@ -206,12 +225,16 @@ public class GroupRepo {
                     admins.remove(myUid);
 
                     if (members.isEmpty()) {
-                        // Người cuối cùng rời nhóm → xóa nhóm (tin nhắn con vẫn còn nhưng không ai thấy)
+                        // Người cuối cùng rời nhóm → tự động giải tán nhóm
                         transaction.delete(convRef);
                         return null;
                     }
-                    if (admins.isEmpty()) {
-                        admins.add(members.get(0)); // chuyển quyền trưởng nhóm
+                    if (newAdminUid != null && members.contains(newAdminUid)) {
+                        if (!admins.contains(newAdminUid)) {
+                            admins.add(newAdminUid);
+                        }
+                    } else if (admins.isEmpty()) {
+                        admins.add(members.get(0)); // dự phòng: chuyển quyền cho thành viên kế tiếp
                     }
                     Map<String, Object> updates = new HashMap<>();
                     updates.put("members", members);
@@ -221,6 +244,27 @@ public class GroupRepo {
                     putLastMessage(updates, text, event);
                     transaction.update(convRef, updates);
                     transaction.set(msgRef, systemMessage(text, event));
+                    return null;
+                })
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    /**
+     * Trưởng nhóm giải tán nhóm: kiểm tra quyền trưởng nhóm trong transaction rồi xóa document nhóm.
+     */
+    public void disbandGroup(@NonNull String conversationId,
+                             @NonNull String myUid,
+                             @NonNull ChatRepo.CompleteCallback callback) {
+        DocumentReference convRef = conversationRef(conversationId);
+        db.runTransaction((Transaction.Function<Void>) transaction -> {
+                    DocumentSnapshot snap = transaction.get(convRef);
+                    if (!snap.exists()) return null;
+                    List<String> admins = toStringList(snap.get("admins"));
+                    if (!admins.contains(myUid)) {
+                        throw new IllegalStateException("Chỉ trưởng nhóm mới có quyền giải tán nhóm");
+                    }
+                    transaction.delete(convRef);
                     return null;
                 })
                 .addOnSuccessListener(unused -> callback.onSuccess())

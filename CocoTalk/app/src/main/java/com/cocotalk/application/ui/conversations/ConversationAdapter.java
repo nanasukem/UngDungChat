@@ -74,6 +74,8 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     private final Set<String> labelFilter = new HashSet<>();
     /** "Tin nhắn từ người lạ": chat 1-1 với người chưa kết bạn. */
     private boolean strangerFilter;
+    /** Chỉ hiển thị các cuộc trò chuyện nhóm. */
+    private boolean groupsOnly;
 
     public ConversationAdapter(@Nullable String myUid, @NonNull OnConversationClickListener listener) {
         this.myUid = myUid;
@@ -130,18 +132,23 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         applyFilter();
     }
 
-    /** Cập nhật bộ lọc trạng thái / thẻ / người lạ. */
+    /** Cập nhật bộ lọc trạng thái / thẻ / người lạ / nhóm. */
     public void setFilters(boolean unreadOnly, @Nullable Set<String> labelIds, boolean strangers) {
+        setFilters(unreadOnly, labelIds, strangers, false);
+    }
+
+    public void setFilters(boolean unreadOnly, @Nullable Set<String> labelIds, boolean strangers, boolean groupsOnly) {
         this.unreadOnly = unreadOnly;
         labelFilter.clear();
         if (labelIds != null) labelFilter.addAll(labelIds);
         this.strangerFilter = strangers;
+        this.groupsOnly = groupsOnly;
         applyFilter();
     }
 
     /** true nếu đang bật ít nhất một bộ lọc (không tính ô tìm kiếm). */
     public boolean hasActiveFilter() {
-        return unreadOnly || !labelFilter.isEmpty() || strangerFilter;
+        return unreadOnly || !labelFilter.isEmpty() || strangerFilter || groupsOnly;
     }
 
     /** Các thẻ đang gắn cho cuộc trò chuyện (rỗng nếu chưa gắn). */
@@ -187,6 +194,7 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
      * trong nhóm thẻ (các thẻ + người lạ) chỉ cần khớp một mục là được.
      */
     private boolean passesFilters(@NonNull Conversation c) {
+        if (groupsOnly && !Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) return false;
         if (unreadOnly && unreadOf(c) <= 0) return false;
         if (labelFilter.isEmpty() && !strangerFilter) return true;
         if (strangerFilter && isStranger(c)) return true;

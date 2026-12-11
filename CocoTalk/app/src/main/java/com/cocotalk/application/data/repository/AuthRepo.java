@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.PhoneAuthCredential;
 import com.google.firebase.auth.PhoneAuthOptions;
@@ -26,6 +27,12 @@ public class AuthRepo {
 
     public interface CompleteCallback {
         void onSuccess();
+        void onError(String message);
+    }
+
+    public interface DeleteAccountCallback {
+        void onSuccess();
+        void onRequiresRecentLogin();
         void onError(String message);
     }
 
@@ -58,7 +65,7 @@ public class AuthRepo {
                         PhoneAuthProvider.ForceResendingToken resendToken) {
         PhoneAuthOptions.Builder builder = PhoneAuthOptions.newBuilder(firebaseAuth)
                 .setPhoneNumber(normalizedPhone)
-                .setTimeout(60L, TimeUnit.SECONDS)
+                .setTimeout(30L, TimeUnit.SECONDS)
                 .setActivity(activity)
                 .setCallbacks(callbacks);
 
@@ -132,6 +139,38 @@ public class AuthRepo {
                     .addOnSuccessListener(authResult -> callback.onSuccess())
                     .addOnFailureListener(e -> callback.onError(e.getMessage()));
         }
+    }
+
+    public void reauthenticateWithPhonePassword(@NonNull String normalizedPhone,
+                                                @NonNull String password,
+                                                @NonNull CompleteCallback callback) {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+        if (user == null) {
+            callback.onError("User not authenticated");
+            return;
+        }
+        String email = phoneToSyntheticEmail(normalizedPhone);
+        AuthCredential credential = EmailAuthProvider.getCredential(email, password);
+        user.reauthenticate(credential)
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void deleteCurrentAccount(@NonNull DeleteAccountCallback callback) {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+        if (user == null) {
+            callback.onError("User not authenticated");
+            return;
+        }
+        user.delete()
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> {
+                    if (e instanceof FirebaseAuthRecentLoginRequiredException) {
+                        callback.onRequiresRecentLogin();
+                    } else {
+                        callback.onError(e.getMessage());
+                    }
+                });
     }
 
     public void signOut() {

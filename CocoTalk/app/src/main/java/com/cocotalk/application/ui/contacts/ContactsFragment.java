@@ -18,6 +18,7 @@ import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.FriendRepo;
 import com.cocotalk.application.databinding.FragmentContactsBinding;
 import com.cocotalk.application.ui.chat.ChatActivity;
+import com.cocotalk.application.ui.search.SearchUserActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Collections;
@@ -63,11 +64,10 @@ public class ContactsFragment extends Fragment {
     private void setupToolbarAndActions() {
         binding.cardAddFriend.setOnClickListener(v -> openAddFriendScreen());
 
-        binding.searchBar.setOnClickListener(v -> openAddFriendScreen());
+        binding.searchBar.setOnClickListener(v -> openSearchUserScreen());
 
         binding.toolbar.setOnMenuItemClickListener(item -> {
-            int itemId = item.getItemId();
-            if (itemId == R.id.action_add_friend || itemId == R.id.action_search) {
+            if (item.getItemId() == R.id.action_add_friend) {
                 openAddFriendScreen();
                 return true;
             }
@@ -173,6 +173,8 @@ public class ContactsFragment extends Fragment {
         if (getContext() == null) return;
         String[] options = new String[]{
                 getString(R.string.action_chat),
+                getString(R.string.contacts_action_set_nickname),
+                getString(R.string.contacts_action_block),
                 getString(R.string.contacts_action_unfriend)
         };
         new MaterialAlertDialogBuilder(requireContext())
@@ -185,7 +187,71 @@ public class ContactsFragment extends Fragment {
                             ChatActivity.startDirect(requireContext(), myUid, user.getUid(), displayName, user.getAvatarUrl());
                         }
                     } else if (which == 1) {
+                        showNicknameDialog(item);
+                    } else if (which == 2) {
+                        confirmBlockUser(item, displayName);
+                    } else if (which == 3) {
                         confirmUnfriend(item, displayName);
+                    }
+                })
+                .show();
+    }
+
+    private void showNicknameDialog(@NonNull FriendRepo.FriendItem item) {
+        if (getContext() == null) return;
+        String currentNickname = item.getRequest().getNickname();
+        String realName = item.getUser().getDisplayName() != null
+                ? item.getUser().getDisplayName()
+                : "";
+
+        android.widget.EditText input = new android.widget.EditText(requireContext());
+        input.setHint(getString(R.string.contacts_nickname_hint, realName));
+        input.setSingleLine(true);
+        if (currentNickname != null && !currentNickname.trim().isEmpty()) {
+            input.setText(currentNickname.trim());
+            input.setSelection(input.getText().length());
+        }
+
+        int padH = (int) (20 * getResources().getDisplayMetrics().density);
+        int padV = (int) (8 * getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout container = new android.widget.FrameLayout(requireContext());
+        container.setPadding(padH, padV, padH, padV);
+        container.addView(input);
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.contacts_nickname_dialog_title)
+                .setMessage(R.string.contacts_nickname_dialog_msg)
+                .setView(container)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.action_save, (dialog, which) -> {
+                    String currentUid = authRepo.getCurrentUid();
+                    if (currentUid != null) {
+                        String newNick = input.getText() != null ? input.getText().toString().trim() : "";
+                        viewModel.updateNickname(currentUid, item.getRequest().getFriendUid(), newNick);
+                    }
+                });
+
+        if (currentNickname != null && !currentNickname.trim().isEmpty()) {
+            builder.setNeutralButton(R.string.nickname_remove, (dialog, which) -> {
+                String currentUid = authRepo.getCurrentUid();
+                if (currentUid != null) {
+                    viewModel.updateNickname(currentUid, item.getRequest().getFriendUid(), "");
+                }
+            });
+        }
+        builder.show();
+    }
+
+    private void confirmBlockUser(@NonNull FriendRepo.FriendItem item, @NonNull String displayName) {
+        if (getContext() == null) return;
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.contacts_block_confirm_title)
+                .setMessage(getString(R.string.contacts_block_confirm_msg, displayName))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.contacts_action_block, (dialog, which) -> {
+                    String currentUid = authRepo.getCurrentUid();
+                    if (currentUid != null) {
+                        viewModel.blockUser(currentUid, item.getRequest().getFriendUid());
                     }
                 })
                 .show();
@@ -209,6 +275,12 @@ public class ContactsFragment extends Fragment {
     private void openAddFriendScreen() {
         if (getContext() == null) return;
         Intent intent = new Intent(getContext(), AddFriendActivity.class);
+        startActivity(intent);
+    }
+
+    private void openSearchUserScreen() {
+        if (getContext() == null) return;
+        Intent intent = new Intent(getContext(), SearchUserActivity.class);
         startActivity(intent);
     }
 

@@ -30,14 +30,18 @@ import androidx.lifecycle.ViewModelProvider;
 import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.Conversation;
 import com.cocotalk.application.data.model.ConversationLabel;
+import com.cocotalk.application.data.model.FriendRequest;
+import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.ChatRepo;
+import com.cocotalk.application.data.repository.FriendRepo;
 import com.cocotalk.application.data.repository.LabelRepo;
 import com.cocotalk.application.databinding.FragmentConversationsBinding;
 import com.cocotalk.application.databinding.PopupConversationFilterBinding;
 import com.cocotalk.application.ui.chat.ChatActivity;
 import com.cocotalk.application.ui.group.CreateGroupActivity;
 import com.cocotalk.application.ui.labels.ManageLabelsActivity;
+import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.SampleData;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.color.MaterialColors;
@@ -81,43 +85,43 @@ public class ConversationsFragment extends Fragment {
                         conversation.getMembers(), otherUid, title, avatarUrl));
         binding.rvConversations.setAdapter(adapter);
 
-        // Nhấn giữ một cuộc trò chuyện → ghim / bỏ ghim, gắn thẻ phân loại (chỉ áp dụng cho riêng mình)
+        // Nhấn giữ một cuộc trò chuyện → ghim / bỏ ghim, gắn thẻ phân loại, chặn / bỏ chặn (chat 1-1)
         adapter.setOnConversationLongClickListener((conversation, pinned) -> {
             if (myUid == null || SampleData.ENABLED) return;
-            String[] items = {
-                    getString(pinned ? R.string.action_unpin_conversation : R.string.action_pin_conversation),
-                    getString(R.string.action_label_conversation)
-            };
-            new AlertDialog.Builder(requireContext())
-                    .setItems(items, (dialog, which) -> {
-                        if (which == 1) {
-                            showLabelPicker(conversation);
-                            return;
-                        }
-                        new ChatRepo().setConversationPinned(
-                                conversation.getId(), myUid, !pinned, new ChatRepo.CompleteCallback() {
-                                    @Override
-                                    public void onSuccess() { }
+            boolean isGroup = Constants.CONVERSATION_TYPE_GROUP.equals(conversation.getType());
+            String otherUid = isGroup ? null : ConversationsViewModel.otherMember(conversation, myUid);
+            if (otherUid == null) {
+                showConversationOptionsDialog(conversation, pinned, null, false);
+                return;
+            }
+            new FriendRepo().getFriendRelation(myUid, otherUid, new FriendRepo.FriendRelationCallback() {
+                @Override
+                public void onResult(@Nullable FriendRequest relation) {
+                    if (!isAdded()) return;
+                    boolean blocked = relation != null
+                            && Constants.FRIEND_STATUS_BLOCKED.equals(relation.getStatus());
+                    showConversationOptionsDialog(conversation, pinned, otherUid, blocked);
+                }
 
-                                    @Override
-                                    public void onError(String message) {
-                                        if (getContext() != null) {
-                                            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
-                                        }
-                                    }
-                                });
-                    })
-                    .show();
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    showConversationOptionsDialog(conversation, pinned, otherUid, false);
+                }
+            });
         });
 
-        // Nút trên thanh tiêu đề: "+" tạo nhóm; kính lúp đưa con trỏ vào ô tìm kiếm
+        // Nút trên thanh tiêu đề: "+" tạo nhóm; biểu tượng nhóm lọc danh sách nhóm đang có; bộ lọc
         binding.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_new_group) {
                 CreateGroupActivity.startCreate(requireContext());
                 return true;
             }
-            if (item.getItemId() == R.id.action_search) {
-                focusSearch();
+            if (item.getItemId() == R.id.action_groups) {
+                if (viewModel != null) {
+                    viewModel.setFilterGroupsOnly(!viewModel.isFilterGroupsOnly());
+                    applyFilters();
+                }
                 return true;
             }
             if (item.getItemId() == R.id.action_filter) {
@@ -183,6 +187,90 @@ public class ConversationsFragment extends Fragment {
         viewModel.start(myUid);
     }
 
+    private void showConversationOptionsDialog(@NonNull Conversation conversation,
+                                               boolean pinned,
+                                               @Nullable String otherUid,
+                                               boolean isBlocked) {
+        if (getContext() == null || myUid == null) return;
+        List<String> optionList = new ArrayList<>();
+        optionList.add(getString(pinned ? R.string.action_unpin_conversation : R.string.action_pin_conversation));
+        optionList.add(getString(R.string.action_label_conversation));
+        if (otherUid != null) {
+            optionList.add(getString(isBlocked
+                    ? R.string.conversations_action_unblock
+                    : R.string.contacts_action_block));
+        }
+        String[] items = optionList.toArray(new String[0]);
+
+        new AlertDialog.Builder(requireContext())
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        new ChatRepo().setConversationPinned(
+                                conversation.getId(), myUid, !pinned, new ChatRepo.CompleteCallback() {
+                                    @Override
+                                    public void onSuccess() { }
+
+                                    @Override
+                                    public void onError(String message) {
+                                        if (getContext() != null) {
+                                            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
+                                });
+                    } else if (which == 1) {
+                        showLabelPicker(conversation);
+                    } else if (which == 2 && otherUid != null) {
+                        if (isBlocked) {
+                            new FriendRepo().unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
+                                @Override
+                                public void onSuccess() {
+                                    if (getContext() != null) {
+                                        Toast.makeText(getContext(), R.string.msg_user_unblocked, Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+
+                                @Override
+                                public void onError(String message) {
+                                    if (getContext() != null && message != null) {
+                                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+                            });
+                        } else {
+                            String displayName = getString(R.string.unknown_user);
+                            if (viewModel != null && viewModel.getUsers().getValue() != null) {
+                                User u = viewModel.getUsers().getValue().get(otherUid);
+                                if (u != null && u.getDisplayName() != null && !u.getDisplayName().trim().isEmpty()) {
+                                    displayName = u.getDisplayName().trim();
+                                }
+                            }
+                            new MaterialAlertDialogBuilder(requireContext())
+                                    .setTitle(R.string.contacts_block_confirm_title)
+                                    .setMessage(getString(R.string.contacts_block_confirm_msg, displayName))
+                                    .setNegativeButton(R.string.btn_cancel, null)
+                                    .setPositiveButton(R.string.contacts_action_block, (d, w) ->
+                                            new FriendRepo().blockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
+                                                @Override
+                                                public void onSuccess() {
+                                                    if (getContext() != null) {
+                                                        Toast.makeText(getContext(), R.string.msg_user_blocked, Toast.LENGTH_SHORT).show();
+                                                    }
+                                                }
+
+                                                @Override
+                                                public void onError(String message) {
+                                                    if (getContext() != null && message != null) {
+                                                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                                                    }
+                                                }
+                                            }))
+                                    .show();
+                        }
+                    }
+                })
+                .show();
+    }
+
     /** Chưa có cuộc trò chuyện nào -> tvPlaceholder; có nhưng tìm / lọc không khớp -> tvNoResult. */
     private void updateEmptyState() {
         if (binding == null || adapter == null) return;
@@ -201,9 +289,10 @@ public class ConversationsFragment extends Fragment {
     private void applyFilters() {
         if (binding == null || adapter == null || viewModel == null) return;
         adapter.setFilters(viewModel.isFilterUnreadOnly(), viewModel.getFilterLabelIds(),
-                viewModel.isFilterStrangers());
+                viewModel.isFilterStrangers(), viewModel.isFilterGroupsOnly());
 
         List<String> parts = new ArrayList<>();
+        if (viewModel.isFilterGroupsOnly()) parts.add(getString(R.string.filter_groups));
         if (viewModel.isFilterUnreadOnly()) parts.add(getString(R.string.filter_unread));
         List<ConversationLabel> labels = viewModel.getLabels().getValue();
         if (labels != null) {
@@ -214,18 +303,29 @@ public class ConversationsFragment extends Fragment {
         if (viewModel.isFilterStrangers()) parts.add(getString(R.string.filter_strangers_short));
 
         boolean active = !parts.isEmpty();
+        boolean filterMenuActive = viewModel.isFilterUnreadOnly()
+                || !viewModel.getFilterLabelIds().isEmpty()
+                || viewModel.isFilterStrangers();
         binding.filterBar.setVisibility(active ? View.VISIBLE : View.GONE);
         if (active) {
             binding.tvFilterSummary.setText(getString(R.string.filter_active, String.join(" · ", parts)));
         }
+
+        int primaryColor = ContextCompat.getColor(requireContext(), R.color.md_primary);
+        int defaultColor = MaterialColors.getColor(binding.toolbar, androidx.appcompat.R.attr.colorControlNormal);
+
+        android.view.MenuItem groupsItem = binding.toolbar.getMenu().findItem(R.id.action_groups);
+        if (groupsItem != null && groupsItem.getIcon() != null) {
+            Drawable icon = groupsItem.getIcon().mutate();
+            icon.setTintList(ColorStateList.valueOf(viewModel.isFilterGroupsOnly() ? primaryColor : defaultColor));
+            groupsItem.setIcon(icon);
+        }
+
         android.view.MenuItem filterItem = binding.toolbar.getMenu().findItem(R.id.action_filter);
         if (filterItem != null && filterItem.getIcon() != null) {
             Drawable icon = filterItem.getIcon().mutate();
             // Đang lọc: tô màu chính; không lọc: trả về màu mặc định như các nút khác
-            int color = active
-                    ? ContextCompat.getColor(requireContext(), R.color.md_primary)
-                    : MaterialColors.getColor(binding.toolbar, androidx.appcompat.R.attr.colorControlNormal);
-            icon.setTintList(ColorStateList.valueOf(color));
+            icon.setTintList(ColorStateList.valueOf(filterMenuActive ? primaryColor : defaultColor));
             filterItem.setIcon(icon);
         }
         updateEmptyState();

@@ -230,6 +230,7 @@
 
     <!-- ===== Ô nhập tin: đính kèm, gửi ảnh, ô chữ, nút gửi ===== -->
     <LinearLayout
+        android:id="@+id/inputBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
@@ -297,6 +298,43 @@
             android:scaleType="fitCenter"
             android:src="@drawable/ic_thumb_up"
             app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+
+    <!-- ===== Thanh thông báo khi đã chặn / bị chặn (thay thế ô nhập tin ở chat 1-1) ===== -->
+    <LinearLayout
+        android:id="@+id/blockedBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="14dp"
+        android:visibility="gone"
+        tools:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvBlockedMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/chat_blocked_by_me"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnUnblockInChat"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="20dp"
+            android:text="@string/blocked_btn_unblock"
+            android:textSize="13sp"
+            android:visibility="gone"
+            app:cornerRadius="20dp" />
     </LinearLayout>
 
     <!-- ===== Bảng chọn sticker (bấm nút mặt cười để hiện) ===== -->

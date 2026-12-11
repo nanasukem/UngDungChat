@@ -1,6 +1,8 @@
 package com.cocotalk.application.ui.auth;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
@@ -29,6 +31,12 @@ public class AuthViewModel extends ViewModel {
     private final MutableLiveData<Boolean> profileSaved = new MutableLiveData<>(false);
 
     private static PhoneAuthProvider.ForceResendingToken sharedResendToken;
+    private static String lastOtpPhone;
+
+    private static final long OTP_SAFETY_TIMEOUT_MS = 25_000L;
+    private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
+    private Runnable otpTimeoutRunnable;
+    private int otpRequestSeq = 0;
 
     public LiveData<Boolean> getIsLoading() { return isLoading; }
     public LiveData<String> getErrorMessage() { return errorMessage; }
@@ -75,20 +83,58 @@ public class AuthViewModel extends ViewModel {
         });
     }
 
+    public void cancelPendingOtp() {
+        otpRequestSeq++;
+        cancelOtpTimeout();
+        if (Boolean.TRUE.equals(isLoading.getValue())) {
+            isLoading.setValue(false);
+        }
+    }
+
+    private void cancelOtpTimeout() {
+        if (otpTimeoutRunnable != null) {
+            timeoutHandler.removeCallbacks(otpTimeoutRunnable);
+            otpTimeoutRunnable = null;
+        }
+    }
+
     // Gửi mã OTP cho luồng Đăng ký hoặc Quên mật khẩu.
     public void sendOtp(@NonNull String normalizedPhone, @NonNull Activity activity, boolean isResend) {
+        final int seq = ++otpRequestSeq;
+        cancelOtpTimeout();
+
+        // Nếu đổi sang số điện thoại khác thì xóa token gửi lại của số cũ
+        if (!normalizedPhone.equals(lastOtpPhone)) {
+            sharedResendToken = null;
+        }
+        lastOtpPhone = normalizedPhone;
+
         isLoading.setValue(true);
         errorMessage.setValue(null);
+
+        // Chống treo vòng xoay vô hạn nếu Firebase/reCAPTCHA không phản hồi
+        otpTimeoutRunnable = () -> {
+            if (seq == otpRequestSeq && Boolean.TRUE.equals(isLoading.getValue())) {
+                otpRequestSeq++;
+                isLoading.postValue(false);
+                errorMessage.postValue(activity.getString(com.cocotalk.application.R.string.error_otp_timeout));
+            }
+        };
+        timeoutHandler.postDelayed(otpTimeoutRunnable, OTP_SAFETY_TIMEOUT_MS);
 
         PhoneAuthProvider.OnVerificationStateChangedCallbacks callbacks =
                 new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
                     @Override
                     public void onVerificationCompleted(@NonNull PhoneAuthCredential credential) {
+                        if (seq != otpRequestSeq) return;
+                        cancelOtpTimeout();
                         signInWithPhoneCredential(credential);
                     }
 
                     @Override
                     public void onVerificationFailed(@NonNull FirebaseException e) {
+                        if (seq != otpRequestSeq) return;
+                        cancelOtpTimeout();
                         isLoading.postValue(false);
                         errorMessage.postValue(e.getMessage());
                     }
@@ -96,13 +142,28 @@ public class AuthViewModel extends ViewModel {
                     @Override
                     public void onCodeSent(@NonNull String verificationId,
                                            @NonNull PhoneAuthProvider.ForceResendingToken token) {
+                        if (seq != otpRequestSeq) return;
+                        cancelOtpTimeout();
                         isLoading.postValue(false);
                         sharedResendToken = token;
                         verificationIdLive.postValue(verificationId);
                     }
+
+                    @Override
+                    public void onCodeAutoRetrievalTimeOut(@NonNull String verificationId) {
+                        // Không cần khóa UI khi hết thời gian tự đọc SMS
+                    }
                 };
 
-        authRepo.sendOtp(normalizedPhone, activity, callbacks, (isResend && sharedResendToken != null) ? sharedResendToken : null);
+        PhoneAuthProvider.ForceResendingToken tokenToUse =
+                (isResend && sharedResendToken != null) ? sharedResendToken : null;
+        authRepo.sendOtp(normalizedPhone, activity, callbacks, tokenToUse);
+    }
+
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+        cancelOtpTimeout();
     }
 
     public void verifyOtpCode(@NonNull String verificationId, @NonNull String otpCode) {
