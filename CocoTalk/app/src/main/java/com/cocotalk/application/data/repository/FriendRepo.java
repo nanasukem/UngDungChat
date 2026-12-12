@@ -97,6 +97,31 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
+    /** Lắng nghe realtime quan hệ bạn bè giữa currentUid và targetUid (cho banner trong màn hình Chat). */
+    public ListenerRegistration listenFriendRelation(@NonNull String currentUid,
+                                                     @NonNull String targetUid,
+                                                     @NonNull FriendRelationCallback callback) {
+        return db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(currentUid)
+                .collection(Constants.KEY_SUBCOLLECTION_FRIENDS)
+                .document(targetUid)
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        callback.onError(error.getMessage());
+                        return;
+                    }
+                    if (snapshot != null && snapshot.exists()) {
+                        FriendRequest request = snapshot.toObject(FriendRequest.class);
+                        if (request != null && (request.getFriendUid() == null || request.getFriendUid().isEmpty())) {
+                            request.setFriendUid(snapshot.getId());
+                        }
+                        callback.onResult(request);
+                    } else {
+                        callback.onResult(null);
+                    }
+                });
+    }
+
     /**
      * Realtime danh sách lời mời kết bạn và danh sách bạn bè.
      */

@@ -88,6 +88,26 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        String deletedConvId = com.cocotalk.application.utils.ChatVisibilityHelper.consumePendingUndoConversationId();
+        String uid = new AuthRepo().getCurrentUid();
+        if (deletedConvId != null && uid != null && binding != null) {
+            com.google.android.material.snackbar.Snackbar
+                    .make(binding.getRoot(), R.string.msg_conversation_deleted,
+                            com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                    .setAnchorView(binding.bottomNavigation)
+                    .setAction(R.string.action_undo, v -> {
+                        com.cocotalk.application.utils.ChatVisibilityHelper
+                                .restoreConversation(this, uid, deletedConvId);
+                        android.widget.Toast.makeText(this, R.string.msg_conversation_restored,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    })
+                    .show();
+        }
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);

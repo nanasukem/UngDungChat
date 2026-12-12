@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.bumptech.glide.Glide;
 import com.cocotalk.application.R;
 import com.cocotalk.application.ZegoCallManager;
 import com.cocotalk.application.data.model.User;
@@ -43,6 +44,16 @@ public class ProfileFragment extends Fragment {
                     uri -> {
                         if (uri != null) {
                             handleAvatarPicked(uri);
+                        }
+                    }
+            );
+
+    private final ActivityResultLauncher<String[]> coverPicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(),
+                    uri -> {
+                        if (uri != null) {
+                            handleCoverPicked(uri);
                         }
                     }
             );
@@ -117,6 +128,9 @@ public class ProfileFragment extends Fragment {
         binding.profileIdentity.setOnClickListener(v -> openEditProfile());
         binding.actionEditProfile.setOnClickListener(v -> openEditProfile());
 
+        binding.coverContainer.setOnClickListener(v -> showCoverOptions());
+        binding.btnChangeCover.setOnClickListener(v -> showCoverOptions());
+
         binding.avatarContainer.setOnClickListener(v -> showAvatarOptions());
         binding.actionChangeAvatar.setOnClickListener(v -> showAvatarOptions());
 
@@ -141,6 +155,14 @@ public class ProfileFragment extends Fragment {
             binding.progressAvatar.setVisibility(busy ? View.VISIBLE : View.GONE);
             binding.avatarContainer.setEnabled(!busy);
             binding.actionChangeAvatar.setEnabled(!busy);
+        });
+
+        viewModel.getIsCoverLoading().observe(getViewLifecycleOwner(), loading -> {
+            if (binding == null) return;
+            boolean busy = Boolean.TRUE.equals(loading);
+            binding.progressCover.setVisibility(busy ? View.VISIBLE : View.GONE);
+            binding.coverContainer.setEnabled(!busy);
+            binding.btnChangeCover.setEnabled(!busy);
         });
 
         viewModel.getToastMessageRes().observe(getViewLifecycleOwner(), msgRes -> {
@@ -178,6 +200,19 @@ public class ProfileFragment extends Fragment {
         }
 
         AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, name, user.getAvatarUrl());
+
+        String coverUrl = user.getCoverUrl();
+        if (coverUrl != null && !coverUrl.trim().isEmpty()) {
+            binding.imgCover.setVisibility(View.VISIBLE);
+            binding.viewCoverScrim.setVisibility(View.VISIBLE);
+            Glide.with(this)
+                    .load(coverUrl)
+                    .centerCrop()
+                    .into(binding.imgCover);
+        } else {
+            binding.imgCover.setVisibility(View.GONE);
+            binding.viewCoverScrim.setVisibility(View.GONE);
+        }
 
         if (getContext() != null && user.getUid() != null) {
             UserRepo.cacheShowOnlineStatus(requireContext(), user.getUid(), user.isShowOnlineStatus());
@@ -245,6 +280,53 @@ public class ProfileFragment extends Fragment {
                 })
                 .setNegativeButton(R.string.btn_cancel, null)
                 .show();
+    }
+
+    private void showCoverOptions() {
+        if (getContext() == null) return;
+        boolean hasCover = latestUser != null
+                && latestUser.getCoverUrl() != null
+                && !latestUser.getCoverUrl().trim().isEmpty();
+
+        if (!hasCover) {
+            coverPicker.launch(new String[]{"image/*"});
+            return;
+        }
+
+        String[] options = new String[]{
+                getString(R.string.profile_change_cover),
+                getString(R.string.profile_remove_cover)
+        };
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.profile_cover_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        coverPicker.launch(new String[]{"image/*"});
+                    } else if (which == 1) {
+                        String uid = authRepo.getCurrentUid();
+                        if (uid != null) {
+                            viewModel.removeCover(uid);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void handleCoverPicked(@NonNull Uri uri) {
+        if (getContext() == null) return;
+        String uid = authRepo.getCurrentUid();
+        if (uid == null) return;
+
+        try {
+            requireContext().getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            );
+        } catch (SecurityException ignored) {
+        }
+
+        Toast.makeText(getContext(), R.string.msg_cover_uploading, Toast.LENGTH_SHORT).show();
+        viewModel.uploadAndSaveCover(requireContext(), uid, uri);
     }
 
     private void showAvatarOptions() {

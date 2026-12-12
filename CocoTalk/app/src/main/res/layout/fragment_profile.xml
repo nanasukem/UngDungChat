@@ -19,11 +19,29 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <!-- Ảnh bìa gradient tím mượt bo góc dưới -->
+            <!-- Ảnh bìa gradient tím mượt bo góc dưới bấm để cập nhật ảnh bìa -->
             <FrameLayout
+                android:id="@+id/coverContainer"
                 android:layout_width="match_parent"
                 android:layout_height="156dp"
-                android:background="@drawable/bg_profile_cover">
+                android:background="@drawable/bg_profile_cover"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/imgCover"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/profile_cover_title"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone" />
+
+                <View
+                    android:id="@+id/viewCoverScrim"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#40000000"
+                    android:visibility="gone" />
 
                 <!-- Thanh tiêu đề trong suốt trên ảnh bìa -->
                 <LinearLayout
@@ -65,6 +83,28 @@
                         android:src="@drawable/ic_settings"
                         app:tint="@color/white" />
                 </LinearLayout>
+
+                <!-- Nút đổi ảnh bìa ở góc dưới phải -->
+                <ImageButton
+                    android:id="@+id/btnChangeCover"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="12dp"
+                    android:background="@drawable/bg_camera_badge"
+                    android:contentDescription="@string/profile_change_cover"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_camera"
+                    app:tint="?attr/colorOnPrimary" />
+
+                <ProgressBar
+                    android:id="@+id/progressCover"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="@color/white"
+                    android:visibility="gone" />
             </FrameLayout>
 
             <!-- Avatar lớn chồng lên cạnh dưới ảnh bìa -->

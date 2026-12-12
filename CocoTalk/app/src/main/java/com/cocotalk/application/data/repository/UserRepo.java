@@ -158,6 +158,10 @@ public class UserRepo {
         if (avatarUrl != null) {
             user.setAvatarUrl(avatarUrl);
         }
+        String coverUrl = snapshot.getString("coverUrl");
+        if (coverUrl != null) {
+            user.setCoverUrl(coverUrl);
+        }
         String bio = snapshot.getString("bio");
         if (bio != null) {
             user.setBio(bio);
@@ -215,6 +219,18 @@ public class UserRepo {
                                 @NonNull CompleteCallback callback) {
         Map<String, Object> updates = new HashMap<>();
         updates.put("avatarUrl", avatarUrl);
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(uid)
+                .set(updates, SetOptions.merge())
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void updateCoverUrl(@NonNull String uid,
+                               @NonNull String coverUrl,
+                               @NonNull CompleteCallback callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("coverUrl", coverUrl);
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
                 .set(updates, SetOptions.merge())

@@ -21,6 +21,7 @@ public class ProfileViewModel extends ViewModel {
 
     private final MutableLiveData<User> currentUser = new MutableLiveData<>();
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> isCoverLoading = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> saveSuccess = new MutableLiveData<>(false);
     private final MutableLiveData<Integer> toastMessageRes = new MutableLiveData<>();
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
@@ -30,6 +31,7 @@ public class ProfileViewModel extends ViewModel {
 
     public LiveData<User> getCurrentUser() { return currentUser; }
     public LiveData<Boolean> getIsLoading() { return isLoading; }
+    public LiveData<Boolean> getIsCoverLoading() { return isCoverLoading; }
     public LiveData<Boolean> getSaveSuccess() { return saveSuccess; }
     public LiveData<Integer> getToastMessageRes() { return toastMessageRes; }
     public LiveData<String> getErrorMessage() { return errorMessage; }
@@ -98,6 +100,54 @@ public class ProfileViewModel extends ViewModel {
             @Override
             public void onError(String message) {
                 isLoading.postValue(false);
+                errorMessage.postValue(message);
+            }
+        });
+    }
+
+    public void uploadAndSaveCover(@NonNull Context context,
+                                   @NonNull String uid,
+                                   @NonNull Uri imageUri) {
+        isCoverLoading.postValue(true);
+        CloudinaryManager.init(context.getApplicationContext());
+        CloudinaryManager.uploadImage(imageUri, new CloudinaryManager.UploadListener() {
+            @Override
+            public void onSuccess(String url) {
+                userRepo.updateCoverUrl(uid, url, new UserRepo.CompleteCallback() {
+                    @Override
+                    public void onSuccess() {
+                        isCoverLoading.postValue(false);
+                        toastMessageRes.postValue(R.string.msg_cover_updated);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        isCoverLoading.postValue(false);
+                        errorMessage.postValue(message);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                isCoverLoading.postValue(false);
+                errorMessage.postValue(error);
+            }
+        });
+    }
+
+    public void removeCover(@NonNull String uid) {
+        isCoverLoading.postValue(true);
+        userRepo.updateCoverUrl(uid, "", new UserRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                isCoverLoading.postValue(false);
+                toastMessageRes.postValue(R.string.msg_cover_removed);
+            }
+
+            @Override
+            public void onError(String message) {
+                isCoverLoading.postValue(false);
                 errorMessage.postValue(message);
             }
         });

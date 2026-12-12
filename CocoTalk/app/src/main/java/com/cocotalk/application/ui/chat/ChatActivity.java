@@ -89,9 +89,30 @@ public class ChatActivity extends AppCompatActivity {
     private String conversationId;
     @Nullable
     private ListenerRegistration blockStateListener;
+    @Nullable
+    private ListenerRegistration friendRelationListener;
+    @Nullable
+    private com.cocotalk.application.data.model.FriendRequest currentFriendRelation;
+    private boolean friendRelationLoaded;
+    @Nullable
+    private String currentMyUid;
+    @Nullable
+    private Runnable pendingPinAction;
     private boolean iBlockedOther;
     private boolean otherBlockedMe;
     private boolean otherUserDeleted;
+
+    private final ActivityResultLauncher<Intent> hiddenPinLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        Runnable action = pendingPinAction;
+                        pendingPinAction = null;
+                        if (result.getResultCode() == RESULT_OK && action != null && !isFinishing() && !isDestroyed()) {
+                            action.run();
+                        }
+                    }
+            );
 
     // Trình chọn ảnh từ thiết bị
     private final ActivityResultLauncher<String[]> imagePicker =
@@ -253,7 +274,20 @@ public class ChatActivity extends AppCompatActivity {
                 members
         );
 
-        viewModel.getMessages().observe(this, list -> {
+        viewModel.getMessages().observe(this, rawList -> {
+            long deletedAt = com.cocotalk.application.utils.ChatVisibilityHelper
+                    .getDeletedAt(this, myUid, conversationId);
+            List<Message> list;
+            if (deletedAt > 0L && rawList != null) {
+                list = new ArrayList<>();
+                for (Message m : rawList) {
+                    if (m.getCreatedAt() == 0L || m.getCreatedAt() > deletedAt) {
+                        list.add(m);
+                    }
+                }
+            } else {
+                list = rawList;
+            }
 
             int oldCount = adapter.getItemCount();
 
@@ -352,6 +386,10 @@ public class ChatActivity extends AppCompatActivity {
             blockStateListener.remove();
             blockStateListener = null;
         }
+        if (friendRelationListener != null) {
+            friendRelationListener.remove();
+            friendRelationListener = null;
+        }
 
         if (binding != null) {
             binding.rvMessages.removeCallbacks(typingRecheck);
@@ -362,6 +400,7 @@ public class ChatActivity extends AppCompatActivity {
 
     private void setupBlockListener(@NonNull String myUid) {
         if (otherUid == null || SampleData.ENABLED) return;
+        currentMyUid = myUid;
         FriendRepo friendRepo = new FriendRepo();
         binding.btnUnblockInChat.setOnClickListener(v ->
                 friendRepo.unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
@@ -378,6 +417,100 @@ public class ChatActivity extends AppCompatActivity {
                     }
                 }));
         blockStateListener = friendRepo.listenBlockState(myUid, otherUid, this::updateBlockUi);
+        friendRelationListener = friendRepo.listenFriendRelation(myUid, otherUid, new FriendRepo.FriendRelationCallback() {
+            @Override
+            public void onResult(@Nullable com.cocotalk.application.data.model.FriendRequest relation) {
+                currentFriendRelation = relation;
+                friendRelationLoaded = true;
+                refreshNotFriendBanner();
+            }
+
+            @Override
+            public void onError(String message) { }
+        });
+    }
+
+    private void refreshNotFriendBanner() {
+        if (binding == null || isFinishing() || isDestroyed()) return;
+        boolean restricted = otherUserDeleted || iBlockedOther || otherBlockedMe;
+        if (otherUid == null || currentMyUid == null || !friendRelationLoaded || restricted) {
+            binding.notFriendBanner.setVisibility(View.GONE);
+            return;
+        }
+        if (currentFriendRelation != null
+                && Constants.FRIEND_STATUS_ACCEPTED.equals(currentFriendRelation.getStatus())) {
+            binding.notFriendBanner.setVisibility(View.GONE);
+            return;
+        }
+
+        binding.notFriendBanner.setVisibility(View.VISIBLE);
+        FriendRepo friendRepo = new FriendRepo();
+        if (currentFriendRelation != null
+                && Constants.FRIEND_STATUS_PENDING.equals(currentFriendRelation.getStatus())) {
+            if (currentMyUid.equals(currentFriendRelation.getSenderUid())) {
+                binding.tvNotFriendMessage.setText(R.string.chat_friend_request_sent_banner);
+                binding.btnFriendActionInChat.setText(R.string.btn_cancel_request);
+                binding.btnFriendActionInChat.setOnClickListener(v -> {
+                    binding.btnFriendActionInChat.setEnabled(false);
+                    friendRepo.declineOrCancelFriendRequest(currentMyUid, otherUid, new FriendRepo.CompleteCallback() {
+                        @Override
+                        public void onSuccess() {
+                            binding.btnFriendActionInChat.setEnabled(true);
+                            Toast.makeText(ChatActivity.this, R.string.msg_friend_request_canceled, Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            binding.btnFriendActionInChat.setEnabled(true);
+                            if (message != null) Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                });
+            } else {
+                binding.tvNotFriendMessage.setText(R.string.chat_friend_request_received_banner);
+                binding.btnFriendActionInChat.setText(R.string.btn_accept);
+                binding.btnFriendActionInChat.setOnClickListener(v -> {
+                    binding.btnFriendActionInChat.setEnabled(false);
+                    friendRepo.acceptFriendRequest(currentMyUid, otherUid, new FriendRepo.CompleteCallback() {
+                        @Override
+                        public void onSuccess() {
+                            binding.btnFriendActionInChat.setEnabled(true);
+                            String name = title != null && !title.trim().isEmpty()
+                                    ? title.trim() : getString(R.string.unknown_user);
+                            Toast.makeText(ChatActivity.this,
+                                    getString(R.string.msg_became_friends, name), Toast.LENGTH_LONG).show();
+                            com.cocotalk.application.notification.FriendNotifier.showBecameFriends(
+                                    getApplicationContext(), currentMyUid, otherUid, name);
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            binding.btnFriendActionInChat.setEnabled(true);
+                            if (message != null) Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                });
+            }
+        } else {
+            binding.tvNotFriendMessage.setText(R.string.chat_not_friends_banner);
+            binding.btnFriendActionInChat.setText(R.string.btn_send_friend_request);
+            binding.btnFriendActionInChat.setOnClickListener(v -> {
+                binding.btnFriendActionInChat.setEnabled(false);
+                friendRepo.sendFriendRequest(currentMyUid, otherUid, new FriendRepo.CompleteCallback() {
+                    @Override
+                    public void onSuccess() {
+                        binding.btnFriendActionInChat.setEnabled(true);
+                        Toast.makeText(ChatActivity.this, R.string.msg_friend_request_sent, Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        binding.btnFriendActionInChat.setEnabled(true);
+                        if (message != null) Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+        }
     }
 
     private void updateBlockUi(boolean iBlockedThem, boolean theyBlockedMe) {
@@ -411,9 +544,11 @@ public class ChatActivity extends AppCompatActivity {
 
         if (!restricted) {
             binding.blockedBanner.setVisibility(View.GONE);
+            refreshNotFriendBanner();
             return;
         }
 
+        binding.notFriendBanner.setVisibility(View.GONE);
         binding.blockedBanner.setVisibility(View.VISIBLE);
         if (otherUserDeleted) {
             binding.tvBlockedMessage.setText(R.string.chat_user_deleted);
@@ -696,7 +831,7 @@ public class ChatActivity extends AppCompatActivity {
 
     // ===================== BIỆT DANH (CHAT 1-1) =====================
 
-    /** Chat 1-1: nút (i) và tiêu đề mở hộp chọn người để đặt biệt danh. */
+    /** Chat 1-1: nút (i) mở tùy chọn cuộc trò chuyện (Biệt danh, Ẩn/Bỏ ẩn, Chặn, Xóa); tiêu đề mở Biệt danh. */
     private void setupDirectNicknames() {
 
         if (otherUid == null || otherUid.trim().isEmpty()) {
@@ -704,12 +839,126 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         binding.btnGroupInfo.setVisibility(View.VISIBLE);
-        binding.btnGroupInfo.setContentDescription(getString(R.string.nickname_title));
+        binding.btnGroupInfo.setContentDescription(getString(R.string.chat_options_title));
 
-        View.OnClickListener open = v -> showDirectNicknames();
+        binding.btnGroupInfo.setOnClickListener(v -> showDirectChatInfoDialog());
+        binding.tvTitle.setOnClickListener(v -> showDirectNicknames());
+    }
 
-        binding.btnGroupInfo.setOnClickListener(open);
-        binding.tvTitle.setOnClickListener(open);
+    private void showDirectChatInfoDialog() {
+        if (otherUid == null || currentMyUid == null || conversationId == null) {
+            showDirectNicknames();
+            return;
+        }
+        boolean isHidden = com.cocotalk.application.utils.ChatVisibilityHelper
+                .isHidden(this, currentMyUid, conversationId);
+
+        String[] items = new String[]{
+                getString(R.string.nickname_title),
+                getString(isHidden ? R.string.action_unhide_conversation : R.string.action_hide_conversation),
+                getString(iBlockedOther ? R.string.conversations_action_unblock : R.string.contacts_action_block),
+                getString(R.string.action_delete_conversation)
+        };
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.chat_options_title)
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        showDirectNicknames();
+                    } else if (which == 1) {
+                        handleHideOrUnhideInChat(isHidden);
+                    } else if (which == 2) {
+                        handleBlockOrUnblockInChat();
+                    } else if (which == 3) {
+                        confirmDeleteConversationInChat();
+                    }
+                })
+                .show();
+    }
+
+    private void handleHideOrUnhideInChat(boolean currentlyHidden) {
+        if (currentMyUid == null || conversationId == null) return;
+        if (currentlyHidden) {
+            pendingPinAction = () -> {
+                com.cocotalk.application.utils.ChatVisibilityHelper
+                        .unhideConversation(this, currentMyUid, conversationId);
+                Toast.makeText(this, R.string.msg_conversation_unhidden, Toast.LENGTH_SHORT).show();
+            };
+            hiddenPinLauncher.launch(
+                    com.cocotalk.application.ui.settings.PinLockActivity
+                            .createHiddenVerifyIntent(this, currentMyUid));
+            return;
+        }
+        if (!com.cocotalk.application.utils.ChatVisibilityHelper.hasHiddenPin(this, currentMyUid)) {
+            pendingPinAction = () -> {
+                com.cocotalk.application.utils.ChatVisibilityHelper
+                        .hideConversation(this, currentMyUid, conversationId);
+                Toast.makeText(this, R.string.msg_conversation_hidden, Toast.LENGTH_LONG).show();
+            };
+            hiddenPinLauncher.launch(
+                    com.cocotalk.application.ui.settings.PinLockActivity
+                            .createHiddenSetupIntent(this, currentMyUid));
+        } else {
+            com.cocotalk.application.utils.ChatVisibilityHelper
+                    .hideConversation(this, currentMyUid, conversationId);
+            Toast.makeText(this, R.string.msg_conversation_hidden, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void handleBlockOrUnblockInChat() {
+        if (currentMyUid == null || otherUid == null) return;
+        FriendRepo friendRepo = new FriendRepo();
+        if (iBlockedOther) {
+            friendRepo.unblockUser(currentMyUid, otherUid, new FriendRepo.CompleteCallback() {
+                @Override
+                public void onSuccess() {
+                    Toast.makeText(ChatActivity.this, R.string.msg_user_unblocked, Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (message != null) Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                }
+            });
+            return;
+        }
+        String displayName = title != null && !title.trim().isEmpty()
+                ? title.trim() : getString(R.string.unknown_user);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.contacts_block_confirm_title)
+                .setMessage(getString(R.string.contacts_block_confirm_msg, displayName))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.contacts_action_block, (d, w) ->
+                        friendRepo.blockUser(currentMyUid, otherUid, new FriendRepo.CompleteCallback() {
+                            @Override
+                            public void onSuccess() {
+                                Toast.makeText(ChatActivity.this, R.string.msg_user_blocked, Toast.LENGTH_SHORT).show();
+                            }
+
+                            @Override
+                            public void onError(String message) {
+                                if (message != null) Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                            }
+                        }))
+                .show();
+    }
+
+    private void confirmDeleteConversationInChat() {
+        if (currentMyUid == null || conversationId == null) return;
+        String displayName = title != null && !title.trim().isEmpty()
+                ? title.trim() : getString(R.string.unknown_user);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.delete_conversation_title)
+                .setMessage(getString(R.string.delete_conversation_confirm_msg, displayName))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.action_delete_conversation, (d, w) -> {
+                    com.cocotalk.application.utils.ChatVisibilityHelper
+                            .deleteConversation(this, currentMyUid, conversationId);
+                    com.cocotalk.application.utils.ChatVisibilityHelper
+                            .setPendingUndoConversationId(conversationId);
+                    finish();
+                })
+                .show();
     }
 
     /** Tiêu đề chat 1-1 = biệt danh của người kia nếu có, không thì tên thật. */

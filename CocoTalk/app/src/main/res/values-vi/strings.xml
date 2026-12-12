@@ -456,4 +456,40 @@
     <string name="msg_password_changed_relogin">Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.</string>
     <string name="notif_friend_request_title">Lời mời kết bạn mới</string>
     <string name="notif_friend_request_body">%1$s đã gửi lời mời kết bạn đến bạn</string>
+
+    <!-- Xóa / khôi phục & Ẩn cuộc trò chuyện bằng mã PIN -->
+    <string name="action_delete_conversation">Xóa cuộc trò chuyện</string>
+    <string name="delete_conversation_title">Xóa cuộc trò chuyện?</string>
+    <string name="delete_conversation_confirm_msg">Xóa toàn bộ lịch sử trò chuyện với %1$s?</string>
+    <string name="msg_conversation_deleted">Đã xóa cuộc trò chuyện</string>
+    <string name="action_undo">Hoàn tác</string>
+    <string name="msg_conversation_restored">Đã khôi phục cuộc trò chuyện</string>
+    <string name="action_restore_deleted_chats">Khôi phục cuộc trò chuyện đã xóa</string>
+    <string name="msg_no_deleted_conversations">Không có cuộc trò chuyện nào đã xóa</string>
+    <string name="action_hide_conversation">Ẩn cuộc trò chuyện</string>
+    <string name="action_unhide_conversation">Bỏ ẩn cuộc trò chuyện</string>
+    <string name="hidden_chat_preview">Cuộc trò chuyện đã ẩn • Nhập mã PIN để mở</string>
+    <string name="hidden_pin_setup_title">Đặt mã PIN ẩn cuộc trò chuyện</string>
+    <string name="hidden_pin_setup_msg">Tạo mã PIN 4 chữ số để bảo vệ cuộc trò chuyện đã ẩn. Sau này hãy vào thanh tìm kiếm nhập tên hoặc mã PIN để xem lại.</string>
+    <string name="hidden_pin_enter_hint">Nhập mã PIN 4 chữ số</string>
+    <string name="hidden_pin_confirm_hint">Nhập lại mã PIN 4 chữ số</string>
+    <string name="hidden_pin_error_length">Mã PIN phải gồm đúng 4 chữ số</string>
+    <string name="hidden_pin_verify_title">Nhập mã PIN ẩn</string>
+    <string name="hidden_pin_verify_msg">Nhập mã PIN 4 chữ số để tiếp tục.</string>
+    <string name="msg_conversation_hidden">Đã ẩn cuộc trò chuyện. Vào thanh tìm kiếm nhập tên hoặc mã PIN để mở lại.</string>
+    <string name="msg_conversation_unhidden">Đã bỏ ẩn cuộc trò chuyện</string>
+
+    <!-- Banner chưa là bạn bè trong màn hình Chat -->
+    <string name="chat_not_friends_banner">Bạn và người dùng này không phải bạn bè</string>
+    <string name="chat_friend_request_sent_banner">Đã gửi lời mời kết bạn. Đang chờ phản hồi</string>
+    <string name="chat_friend_request_received_banner">Người dùng này đã gửi lời mời kết bạn cho bạn</string>
+    <string name="btn_send_friend_request">Gửi lời mời kết bạn</string>
+    <string name="btn_cancel_request">Hủy lời mời</string>
+    <string name="chat_options_title">Tùy chọn cuộc trò chuyện</string>
+    <string name="profile_cover_title">Ảnh bìa</string>
+    <string name="profile_change_cover">Đổi ảnh bìa</string>
+    <string name="profile_remove_cover">Gỡ ảnh bìa</string>
+    <string name="msg_cover_uploading">Đang tải ảnh bìa lên…</string>
+    <string name="msg_cover_updated">Đã cập nhật ảnh bìa</string>
+    <string name="msg_cover_removed">Đã gỡ ảnh bìa</string>
 </resources>

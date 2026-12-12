@@ -1,6 +1,8 @@
 package com.cocotalk.application.ui.conversations;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -9,17 +11,23 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -41,8 +49,11 @@ import com.cocotalk.application.databinding.PopupConversationFilterBinding;
 import com.cocotalk.application.ui.chat.ChatActivity;
 import com.cocotalk.application.ui.group.CreateGroupActivity;
 import com.cocotalk.application.ui.labels.ManageLabelsActivity;
+import com.cocotalk.application.ui.settings.PinLockActivity;
+import com.cocotalk.application.utils.ChatVisibilityHelper;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.SampleData;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -64,6 +75,26 @@ public class ConversationsFragment extends Fragment {
     private PopupWindow filterPopup;
     @Nullable
     private String myUid;
+    @Nullable
+    private Runnable pendingPinAction;
+
+    private final ActivityResultLauncher<Intent> hiddenPinLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        Runnable action = pendingPinAction;
+                        pendingPinAction = null;
+                        if (result.getResultCode() == Activity.RESULT_OK && action != null && isAdded()) {
+                            action.run();
+                        }
+                    }
+            );
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshVisibilityState();
+    }
 
     @Nullable
     @Override
@@ -80,10 +111,18 @@ public class ConversationsFragment extends Fragment {
 
         myUid = SampleData.ENABLED ? SampleData.MY_UID : new AuthRepo().getCurrentUid();
 
-        adapter = new ConversationAdapter(myUid, (conversation, title, otherUid, avatarUrl) ->
+        adapter = new ConversationAdapter(myUid, (conversation, title, otherUid, avatarUrl) -> {
+            if (myUid != null && ChatVisibilityHelper.isHidden(requireContext(), myUid, conversation.getId())) {
+                promptVerifyHiddenPin(() ->
+                        ChatActivity.start(requireContext(), conversation.getId(), conversation.getType(),
+                                conversation.getMembers(), otherUid, title, avatarUrl));
+            } else {
                 ChatActivity.start(requireContext(), conversation.getId(), conversation.getType(),
-                        conversation.getMembers(), otherUid, title, avatarUrl));
+                        conversation.getMembers(), otherUid, title, avatarUrl);
+            }
+        });
         binding.rvConversations.setAdapter(adapter);
+        refreshVisibilityState();
 
         // Nhấn giữ một cuộc trò chuyện → ghim / bỏ ghim, gắn thẻ phân loại, chặn / bỏ chặn (chat 1-1)
         adapter.setOnConversationLongClickListener((conversation, pinned) -> {
@@ -137,7 +176,11 @@ public class ConversationsFragment extends Fragment {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
             @Override public void afterTextChanged(Editable s) {
-                adapter.filter(s.toString());
+                String raw = s.toString();
+                boolean pinMatch = myUid != null
+                        && ChatVisibilityHelper.verifyHiddenPin(requireContext(), myUid, raw.trim());
+                adapter.setQueryMatchesHiddenPin(pinMatch);
+                adapter.filter(raw);
                 updateEmptyState();
             }
         });
@@ -184,27 +227,51 @@ public class ConversationsFragment extends Fragment {
             // Nếu thấy lỗi "requires an index" trong Logcat: bấm vào link trong lỗi để tạo index
             if (message != null) Log.e(TAG, "Lỗi tải danh sách chat: " + message);
         });
+        ChatVisibilityHelper.getVisibilityVersion().observe(getViewLifecycleOwner(), v -> refreshVisibilityState());
         viewModel.start(myUid);
     }
+
+    private static final int OPT_PIN = 0;
+    private static final int OPT_LABEL = 1;
+    private static final int OPT_HIDE = 2;
+    private static final int OPT_BLOCK = 3;
+    private static final int OPT_DELETE = 4;
 
     private void showConversationOptionsDialog(@NonNull Conversation conversation,
                                                boolean pinned,
                                                @Nullable String otherUid,
                                                boolean isBlocked) {
         if (getContext() == null || myUid == null) return;
+        boolean isHidden = ChatVisibilityHelper.isHidden(requireContext(), myUid, conversation.getId());
+
         List<String> optionList = new ArrayList<>();
+        List<Integer> actionIds = new ArrayList<>();
+
         optionList.add(getString(pinned ? R.string.action_unpin_conversation : R.string.action_pin_conversation));
+        actionIds.add(OPT_PIN);
+
         optionList.add(getString(R.string.action_label_conversation));
+        actionIds.add(OPT_LABEL);
+
+        optionList.add(getString(isHidden ? R.string.action_unhide_conversation : R.string.action_hide_conversation));
+        actionIds.add(OPT_HIDE);
+
         if (otherUid != null) {
             optionList.add(getString(isBlocked
                     ? R.string.conversations_action_unblock
                     : R.string.contacts_action_block));
+            actionIds.add(OPT_BLOCK);
         }
+
+        optionList.add(getString(R.string.action_delete_conversation));
+        actionIds.add(OPT_DELETE);
+
         String[] items = optionList.toArray(new String[0]);
 
         new AlertDialog.Builder(requireContext())
                 .setItems(items, (dialog, which) -> {
-                    if (which == 0) {
+                    int action = actionIds.get(which);
+                    if (action == OPT_PIN) {
                         new ChatRepo().setConversationPinned(
                                 conversation.getId(), myUid, !pinned, new ChatRepo.CompleteCallback() {
                                     @Override
@@ -217,9 +284,11 @@ public class ConversationsFragment extends Fragment {
                                         }
                                     }
                                 });
-                    } else if (which == 1) {
+                    } else if (action == OPT_LABEL) {
                         showLabelPicker(conversation);
-                    } else if (which == 2 && otherUid != null) {
+                    } else if (action == OPT_HIDE) {
+                        handleHideOrUnhide(conversation, isHidden);
+                    } else if (action == OPT_BLOCK && otherUid != null) {
                         if (isBlocked) {
                             new FriendRepo().unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
                                 @Override
@@ -266,9 +335,79 @@ public class ConversationsFragment extends Fragment {
                                             }))
                                     .show();
                         }
+                    } else if (action == OPT_DELETE) {
+                        confirmDeleteConversation(conversation);
                     }
                 })
                 .show();
+    }
+
+    private void refreshVisibilityState() {
+        if (getContext() == null || adapter == null || myUid == null) return;
+        adapter.setVisibilityState(
+                ChatVisibilityHelper.getDeletedMap(requireContext(), myUid),
+                ChatVisibilityHelper.getHiddenIds(requireContext(), myUid)
+        );
+        updateEmptyState();
+    }
+
+    private void confirmDeleteConversation(@NonNull Conversation conversation) {
+        if (getContext() == null || myUid == null) return;
+        String title = adapter.getDisplayTitle(conversation, requireContext());
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.delete_conversation_title)
+                .setMessage(getString(R.string.delete_conversation_confirm_msg, title))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.action_delete_conversation, (d, w) -> {
+                    ChatVisibilityHelper.deleteConversation(requireContext(), myUid, conversation.getId());
+                    refreshVisibilityState();
+                    if (binding != null) {
+                        Snackbar.make(binding.getRoot(), R.string.msg_conversation_deleted, Snackbar.LENGTH_LONG)
+                                .setAction(R.string.action_undo, v -> {
+                                    if (getContext() == null || myUid == null) return;
+                                    ChatVisibilityHelper.restoreConversation(requireContext(), myUid, conversation.getId());
+                                    refreshVisibilityState();
+                                    Toast.makeText(getContext(), R.string.msg_conversation_restored, Toast.LENGTH_SHORT).show();
+                                })
+                                .show();
+                    }
+                })
+                .show();
+    }
+
+    private void handleHideOrUnhide(@NonNull Conversation conversation, boolean currentlyHidden) {
+        if (getContext() == null || myUid == null) return;
+        if (currentlyHidden) {
+            promptVerifyHiddenPin(() -> {
+                ChatVisibilityHelper.unhideConversation(requireContext(), myUid, conversation.getId());
+                refreshVisibilityState();
+                Toast.makeText(getContext(), R.string.msg_conversation_unhidden, Toast.LENGTH_SHORT).show();
+            });
+            return;
+        }
+        if (!ChatVisibilityHelper.hasHiddenPin(requireContext(), myUid)) {
+            promptCreateHiddenPin(() -> {
+                ChatVisibilityHelper.hideConversation(requireContext(), myUid, conversation.getId());
+                refreshVisibilityState();
+                Toast.makeText(getContext(), R.string.msg_conversation_hidden, Toast.LENGTH_LONG).show();
+            });
+        } else {
+            ChatVisibilityHelper.hideConversation(requireContext(), myUid, conversation.getId());
+            refreshVisibilityState();
+            Toast.makeText(getContext(), R.string.msg_conversation_hidden, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void promptCreateHiddenPin(@NonNull Runnable onPinCreated) {
+        if (getContext() == null || myUid == null) return;
+        pendingPinAction = onPinCreated;
+        hiddenPinLauncher.launch(PinLockActivity.createHiddenSetupIntent(requireContext(), myUid));
+    }
+
+    private void promptVerifyHiddenPin(@NonNull Runnable onVerified) {
+        if (getContext() == null || myUid == null) return;
+        pendingPinAction = onVerified;
+        hiddenPinLauncher.launch(PinLockActivity.createHiddenVerifyIntent(requireContext(), myUid));
     }
 
     /** Chưa có cuộc trò chuyện nào -> tvPlaceholder; có nhưng tìm / lọc không khớp -> tvNoResult. */

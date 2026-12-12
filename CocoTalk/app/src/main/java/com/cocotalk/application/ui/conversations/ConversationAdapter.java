@@ -76,6 +76,12 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     private boolean strangerFilter;
     /** Chỉ hiển thị các cuộc trò chuyện nhóm. */
     private boolean groupsOnly;
+    /** Các cuộc trò chuyện đã xóa cục bộ (conversationId -> thời điểm xóa). */
+    private final Map<String, Long> deletedMap = new HashMap<>();
+    /** Các cuộc trò chuyện đã ẩn (chỉ hiện khi tìm kiếm). */
+    private final Set<String> hiddenIds = new HashSet<>();
+    /** true khi từ khóa tìm kiếm khớp chính xác mã PIN ẩn 4 chữ số. */
+    private boolean queryMatchesHiddenPin;
 
     public ConversationAdapter(@Nullable String myUid, @NonNull OnConversationClickListener listener) {
         this.myUid = myUid;
@@ -165,6 +171,42 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return otherUid != null && !friendUids.contains(otherUid);
     }
 
+    public void setVisibilityState(@Nullable Map<String, Long> deleted, @Nullable Set<String> hidden) {
+        deletedMap.clear();
+        if (deleted != null) deletedMap.putAll(deleted);
+        hiddenIds.clear();
+        if (hidden != null) hiddenIds.addAll(hidden);
+        applyFilter();
+    }
+
+    public void setQueryMatchesHiddenPin(boolean matches) {
+        this.queryMatchesHiddenPin = matches;
+    }
+
+    public boolean isHidden(@NonNull Conversation c) {
+        return hiddenIds.contains(c.getId());
+    }
+
+    public boolean isDeletedForMe(@NonNull Conversation c) {
+        Long deletedAt = deletedMap.get(c.getId());
+        if (deletedAt == null) return false;
+        return c.getLastMessageTime() <= deletedAt;
+    }
+
+    @NonNull
+    public List<Conversation> getDeletedConversations() {
+        List<Conversation> out = new ArrayList<>();
+        for (Conversation c : allItems) {
+            if (isDeletedForMe(c)) out.add(c);
+        }
+        return out;
+    }
+
+    @NonNull
+    public String getDisplayTitle(@NonNull Conversation c, @Nullable android.content.Context context) {
+        return resolveTitle(c, context);
+    }
+
     /** Lọc danh sách theo tên bạn bè / tên nhóm / số điện thoại / tin nhắn cuối. */
     public void filter(@Nullable String text) {
         query = normalize(text);
@@ -183,6 +225,14 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     private void applyFilter() {
         items.clear();
         for (Conversation c : allItems) {
+            if (isDeletedForMe(c)) continue;
+            if (hiddenIds.contains(c.getId())) {
+                // Cuộc trò chuyện đã ẩn: KHÔNG hiện ở danh sách chính, KHÔNG tìm theo nội dung tin nhắn;
+                // chỉ hiện khi gõ đúng tên hoặc mã PIN ẩn 4 số trong ô Tìm kiếm.
+                if (query.isEmpty()) continue;
+                if (queryMatchesHiddenPin || matchesNameOnly(c)) items.add(c);
+                continue;
+            }
             if (!passesFilters(c)) continue;
             if (query.isEmpty() || matches(c)) items.add(c);
         }
@@ -207,6 +257,16 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     private int unreadOf(@NonNull Conversation c) {
         Integer unread = (c.getUnreadCount() != null && myUid != null) ? c.getUnreadCount().get(myUid) : null;
         return unread != null ? unread : 0;
+    }
+
+    private boolean matchesNameOnly(@NonNull Conversation c) {
+        if (normalize(resolveTitle(c, null)).contains(query)) return true;
+        if (!Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) {
+            String otherUid = ConversationsViewModel.otherMember(c, myUid);
+            User other = otherUid != null ? users.get(otherUid) : null;
+            if (other != null && normalize(other.getDisplayName()).contains(query)) return true;
+        }
+        return false;
     }
 
     private boolean matches(@NonNull Conversation c) {
@@ -311,41 +371,53 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
             b.tvName.setText(title);
             AvatarUtils.bind(b.tvAvatarInitial, b.imgAvatar, title, avatarUrl);
 
-            // Tin cuối: thêm "Bạn: " nếu mình là người gửi
-            String last = MessageText.conversationPreview(itemView.getContext(), c);
-            if (myUid != null && myUid.equals(c.getLastSenderId())) {
-                last = itemView.getContext().getString(R.string.prefix_you, last);
-            } else if (isGroup && c.getLastSenderId() != null && !c.getLastSenderId().isEmpty()) {
-                // Nhóm: thêm tên người gửi, VD "An: Chào cả nhóm" (tin hệ thống không có người gửi)
-                String senderName = c.nicknameOf(c.getLastSenderId());
-                if (senderName == null) {
-                    User sender = users.get(c.getLastSenderId());
-                    if (sender != null && sender.getDisplayName() != null && !sender.getDisplayName().isEmpty()) {
-                        senderName = sender.getDisplayName();
+            // Tin cuối: nếu cuộc trò chuyện đang ẩn thì che nội dung, yêu cầu mã PIN
+            boolean isHiddenConv = hiddenIds.contains(c.getId());
+            if (isHiddenConv) {
+                b.tvLastMessage.setText(R.string.hidden_chat_preview);
+                b.tvLastMessage.setTypeface(null, Typeface.ITALIC);
+                b.tvLastMessage.setTextColor(ContextCompat.getColor(itemView.getContext(),
+                        R.color.md_on_surface_variant));
+                b.tvTime.setText(TimeUtils.formatConversationTime(itemView.getContext(), c.getLastMessageTime()));
+                b.tvUnread.setVisibility(View.GONE);
+                b.tvName.setTypeface(null, Typeface.NORMAL);
+            } else {
+                // Tin cuối: thêm "Bạn: " nếu mình là người gửi
+                String last = MessageText.conversationPreview(itemView.getContext(), c);
+                if (myUid != null && myUid.equals(c.getLastSenderId())) {
+                    last = itemView.getContext().getString(R.string.prefix_you, last);
+                } else if (isGroup && c.getLastSenderId() != null && !c.getLastSenderId().isEmpty()) {
+                    // Nhóm: thêm tên người gửi, VD "An: Chào cả nhóm" (tin hệ thống không có người gửi)
+                    String senderName = c.nicknameOf(c.getLastSenderId());
+                    if (senderName == null) {
+                        User sender = users.get(c.getLastSenderId());
+                        if (sender != null && sender.getDisplayName() != null && !sender.getDisplayName().isEmpty()) {
+                            senderName = sender.getDisplayName();
+                        }
                     }
+                    if (senderName != null) last = senderName + ": " + last;
                 }
-                if (senderName != null) last = senderName + ": " + last;
+                b.tvLastMessage.setText(last);
+                boolean typing = com.cocotalk.application.data.repository.ChatRepo
+                        .someoneElseTyping(c.getTyping(), myUid);
+                if (typing) b.tvLastMessage.setText(R.string.typing_indicator);
+                b.tvTime.setText(TimeUtils.formatConversationTime(itemView.getContext(), c.getLastMessageTime()));
+
+                // Số tin chưa đọc
+                Integer unread = (c.getUnreadCount() != null && myUid != null) ? c.getUnreadCount().get(myUid) : null;
+                boolean hasUnread = unread != null && unread > 0;
+                b.tvUnread.setVisibility(hasUnread ? View.VISIBLE : View.GONE);
+                if (hasUnread) b.tvUnread.setText(unread > 99 ? "99+" : String.valueOf(unread));
+
+                b.tvName.setTypeface(null, hasUnread ? Typeface.BOLD : Typeface.NORMAL);
+                b.tvLastMessage.setTypeface(null, hasUnread ? Typeface.BOLD : Typeface.NORMAL);
+                b.tvLastMessage.setTextColor(ContextCompat.getColor(itemView.getContext(),
+                        typing ? R.color.md_primary
+                                : hasUnread ? R.color.md_on_surface : R.color.md_on_surface_variant));
+                if (typing) b.tvLastMessage.setTypeface(null, Typeface.ITALIC);
+                b.tvTime.setTextColor(ContextCompat.getColor(itemView.getContext(),
+                        hasUnread ? R.color.md_primary : R.color.md_on_surface_variant));
             }
-            b.tvLastMessage.setText(last);
-            boolean typing = com.cocotalk.application.data.repository.ChatRepo
-                    .someoneElseTyping(c.getTyping(), myUid);
-            if (typing) b.tvLastMessage.setText(R.string.typing_indicator);
-            b.tvTime.setText(TimeUtils.formatConversationTime(itemView.getContext(), c.getLastMessageTime()));
-
-            // Số tin chưa đọc
-            Integer unread = (c.getUnreadCount() != null && myUid != null) ? c.getUnreadCount().get(myUid) : null;
-            boolean hasUnread = unread != null && unread > 0;
-            b.tvUnread.setVisibility(hasUnread ? View.VISIBLE : View.GONE);
-            if (hasUnread) b.tvUnread.setText(unread > 99 ? "99+" : String.valueOf(unread));
-
-            b.tvName.setTypeface(null, hasUnread ? Typeface.BOLD : Typeface.NORMAL);
-            b.tvLastMessage.setTypeface(null, hasUnread ? Typeface.BOLD : Typeface.NORMAL);
-            b.tvLastMessage.setTextColor(ContextCompat.getColor(itemView.getContext(),
-                    typing ? R.color.md_primary
-                            : hasUnread ? R.color.md_on_surface : R.color.md_on_surface_variant));
-            if (typing) b.tvLastMessage.setTypeface(null, Typeface.ITALIC);
-            b.tvTime.setTextColor(ContextCompat.getColor(itemView.getContext(),
-                    hasUnread ? R.color.md_primary : R.color.md_on_surface_variant));
 
             final String finalTitle = title;
             final String finalAvatar = avatarUrl;

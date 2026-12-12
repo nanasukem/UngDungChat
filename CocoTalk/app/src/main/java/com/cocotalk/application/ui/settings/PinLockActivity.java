@@ -19,6 +19,7 @@ import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.databinding.ActivityPinLockBinding;
 import com.cocotalk.application.ui.auth.LoginActivity;
 import com.cocotalk.application.utils.AppLockHelper;
+import com.cocotalk.application.utils.ChatVisibilityHelper;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -29,10 +30,13 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public class PinLockActivity extends AppCompatActivity {
 
     public static final String EXTRA_MODE = "extra_pin_mode";
+    public static final String EXTRA_UID = "extra_pin_uid";
     public static final int MODE_UNLOCK = 0;
     public static final int MODE_SETUP = 1;
     public static final int MODE_CHANGE = 2;
     public static final int MODE_DISABLE = 3;
+    public static final int MODE_HIDDEN_SETUP = 4;
+    public static final int MODE_HIDDEN_VERIFY = 5;
 
     private static final int STEP_VERIFY_CURRENT = 0;
     private static final int STEP_ENTER_NEW = 1;
@@ -41,6 +45,7 @@ public class PinLockActivity extends AppCompatActivity {
     private ActivityPinLockBinding binding;
     private int mode = MODE_UNLOCK;
     private int step = STEP_VERIFY_CURRENT;
+    private String uid;
     private final StringBuilder enteredPin = new StringBuilder();
     private String firstNewPin = "";
     private View[] dots;
@@ -58,6 +63,22 @@ public class PinLockActivity extends AppCompatActivity {
         context.startActivity(intent);
     }
 
+    @NonNull
+    public static Intent createHiddenSetupIntent(@NonNull Context context, @NonNull String uid) {
+        Intent intent = new Intent(context, PinLockActivity.class);
+        intent.putExtra(EXTRA_MODE, MODE_HIDDEN_SETUP);
+        intent.putExtra(EXTRA_UID, uid);
+        return intent;
+    }
+
+    @NonNull
+    public static Intent createHiddenVerifyIntent(@NonNull Context context, @NonNull String uid) {
+        Intent intent = new Intent(context, PinLockActivity.class);
+        intent.putExtra(EXTRA_MODE, MODE_HIDDEN_VERIFY);
+        intent.putExtra(EXTRA_UID, uid);
+        return intent;
+    }
+
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(LocaleHelper.onAttach(newBase));
@@ -70,9 +91,13 @@ public class PinLockActivity extends AppCompatActivity {
         setContentView(binding.getRoot());
 
         mode = getIntent().getIntExtra(EXTRA_MODE, MODE_UNLOCK);
+        uid = getIntent().getStringExtra(EXTRA_UID);
+        if (uid == null || uid.isEmpty()) {
+            uid = new AuthRepo().getCurrentUid();
+        }
         dots = new View[]{binding.dot1, binding.dot2, binding.dot3, binding.dot4};
 
-        if (mode == MODE_SETUP) {
+        if (mode == MODE_SETUP || mode == MODE_HIDDEN_SETUP) {
             step = STEP_ENTER_NEW;
         } else {
             step = STEP_VERIFY_CURRENT;
@@ -158,6 +183,41 @@ public class PinLockActivity extends AppCompatActivity {
             return;
         }
 
+        if (mode == MODE_HIDDEN_VERIFY) {
+            if (ChatVisibilityHelper.verifyHiddenPin(this, uid, pin)) {
+                setResult(RESULT_OK);
+                finish();
+            } else {
+                showError(R.string.pin_error_wrong);
+                resetInput();
+            }
+            return;
+        }
+
+        if (mode == MODE_HIDDEN_SETUP) {
+            if (step == STEP_ENTER_NEW) {
+                firstNewPin = pin;
+                step = STEP_CONFIRM_NEW;
+                resetInput();
+                updateHeaderTexts();
+            } else if (step == STEP_CONFIRM_NEW) {
+                if (pin.equals(firstNewPin)) {
+                    if (uid != null && !uid.isEmpty()) {
+                        ChatVisibilityHelper.setHiddenPin(this, uid, pin);
+                    }
+                    setResult(RESULT_OK);
+                    finish();
+                } else {
+                    showError(R.string.pin_error_mismatch);
+                    firstNewPin = "";
+                    step = STEP_ENTER_NEW;
+                    resetInput();
+                    updateHeaderTexts();
+                }
+            }
+            return;
+        }
+
         if (mode == MODE_DISABLE) {
             if (AppLockHelper.verifyPin(this, pin)) {
                 AppLockHelper.disablePin(this);
@@ -206,6 +266,19 @@ public class PinLockActivity extends AppCompatActivity {
         if (mode == MODE_UNLOCK) {
             binding.tvPinTitle.setText(R.string.pin_unlock_title);
             binding.tvPinSubtitle.setText(R.string.pin_unlock_subtitle);
+        } else if (mode == MODE_HIDDEN_VERIFY) {
+            binding.toolbar.setTitle(R.string.hidden_pin_verify_title);
+            binding.tvPinTitle.setText(R.string.hidden_pin_verify_title);
+            binding.tvPinSubtitle.setText(R.string.hidden_pin_verify_msg);
+        } else if (mode == MODE_HIDDEN_SETUP) {
+            binding.toolbar.setTitle(R.string.hidden_pin_setup_title);
+            if (step == STEP_ENTER_NEW) {
+                binding.tvPinTitle.setText(R.string.pin_enter_title);
+                binding.tvPinSubtitle.setText(R.string.hidden_pin_setup_msg);
+            } else {
+                binding.tvPinTitle.setText(R.string.pin_confirm_title);
+                binding.tvPinSubtitle.setText(R.string.pin_confirm_subtitle);
+            }
         } else if (mode == MODE_DISABLE) {
             binding.toolbar.setTitle(R.string.pin_disable_title);
             binding.tvPinTitle.setText(R.string.pin_disable_title);

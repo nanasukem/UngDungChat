@@ -458,4 +458,40 @@
     <string name="msg_password_changed_relogin">Password updated. Please log in again with your new password.</string>
     <string name="notif_friend_request_title">New friend request</string>
     <string name="notif_friend_request_body">%1$s sent you a friend request</string>
+
+    <!-- Xóa / khôi phục & Ẩn cuộc trò chuyện bằng mã PIN -->
+    <string name="action_delete_conversation">Delete conversation</string>
+    <string name="delete_conversation_title">Delete conversation?</string>
+    <string name="delete_conversation_confirm_msg">Delete all chat history with %1$s?</string>
+    <string name="msg_conversation_deleted">Conversation deleted</string>
+    <string name="action_undo">Undo</string>
+    <string name="msg_conversation_restored">Conversation restored</string>
+    <string name="action_restore_deleted_chats">Restore deleted chats</string>
+    <string name="msg_no_deleted_conversations">No deleted conversations</string>
+    <string name="action_hide_conversation">Hide conversation</string>
+    <string name="action_unhide_conversation">Unhide conversation</string>
+    <string name="hidden_chat_preview">Hidden conversation • Enter PIN to open</string>
+    <string name="hidden_pin_setup_title">Set hidden chat PIN</string>
+    <string name="hidden_pin_setup_msg">Create a 4-digit PIN to protect hidden conversations. Search by name or enter your PIN in the search bar to find them.</string>
+    <string name="hidden_pin_enter_hint">Enter 4-digit PIN</string>
+    <string name="hidden_pin_confirm_hint">Confirm 4-digit PIN</string>
+    <string name="hidden_pin_error_length">PIN must be 4 digits</string>
+    <string name="hidden_pin_verify_title">Enter hidden chat PIN</string>
+    <string name="hidden_pin_verify_msg">Enter your 4-digit PIN to continue.</string>
+    <string name="msg_conversation_hidden">Conversation hidden. Search by name or enter your PIN in Search to find it.</string>
+    <string name="msg_conversation_unhidden">Conversation unhidden</string>
+
+    <!-- Banner chưa là bạn bè trong màn hình Chat -->
+    <string name="chat_not_friends_banner">You and this user are not friends</string>
+    <string name="chat_friend_request_sent_banner">Friend request sent. Waiting for response</string>
+    <string name="chat_friend_request_received_banner">This user sent you a friend request</string>
+    <string name="btn_send_friend_request">Add friend</string>
+    <string name="btn_cancel_request">Cancel request</string>
+    <string name="chat_options_title">Chat options</string>
+    <string name="profile_cover_title">Cover photo</string>
+    <string name="profile_change_cover">Change cover photo</string>
+    <string name="profile_remove_cover">Remove cover photo</string>
+    <string name="msg_cover_uploading">Uploading cover photo…</string>
+    <string name="msg_cover_updated">Cover photo updated</string>
+    <string name="msg_cover_removed">Cover photo removed</string>
 </resources>

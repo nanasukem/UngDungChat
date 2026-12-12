@@ -138,6 +138,50 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- ===== Thanh thông báo chưa kết bạn / đã hủy kết bạn (giống Zalo) ===== -->
+    <LinearLayout
+        android:id="@+id/notFriendBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerHigh"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_person_add"
+            app:tint="?attr/colorPrimary" />
+
+        <TextView
+            android:id="@+id/tvNotFriendMessage"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:text="@string/chat_not_friends_banner"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFriendActionInChat"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/btn_send_friend_request"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <!-- ===== Thanh tin nhắn đã ghim (ẩn khi chưa ghim tin nào) ===== -->
     <LinearLayout
         android:id="@+id/pinnedBar"

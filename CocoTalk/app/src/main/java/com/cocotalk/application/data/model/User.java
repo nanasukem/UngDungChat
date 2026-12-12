@@ -6,6 +6,7 @@ public class User {
     private String displayName;
     private String nameLower;
     private String avatarUrl;
+    private String coverUrl;
     private String bio;
     private boolean isOnline;
     private boolean showOnlineStatus = true;
@@ -45,6 +46,9 @@ public class User {
 
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+
+    public String getCoverUrl() { return coverUrl; }
+    public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
 
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
