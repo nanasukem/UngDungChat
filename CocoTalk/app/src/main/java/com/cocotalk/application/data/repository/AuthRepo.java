@@ -149,7 +149,13 @@ public class AuthRepo {
             callback.onError("User not authenticated");
             return;
         }
-        String email = phoneToSyntheticEmail(normalizedPhone);
+        String email = !normalizedPhone.trim().isEmpty()
+                ? phoneToSyntheticEmail(normalizedPhone)
+                : (user.getEmail() != null ? user.getEmail() : "");
+        if (email.isEmpty()) {
+            callback.onError("User email not found");
+            return;
+        }
         AuthCredential credential = EmailAuthProvider.getCredential(email, password);
         user.reauthenticate(credential)
                 .addOnSuccessListener(unused -> callback.onSuccess())

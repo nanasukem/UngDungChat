@@ -8,6 +8,7 @@ public class User {
     private String avatarUrl;
     private String bio;
     private boolean isOnline;
+    private boolean showOnlineStatus = true;
     private long lastSeen;
     private String fcmToken;
     private String language;
@@ -22,6 +23,7 @@ public class User {
         this.avatarUrl = avatarUrl;
         this.bio = "";
         this.isOnline = true;
+        this.showOnlineStatus = true;
         this.lastSeen = System.currentTimeMillis();
         this.language = "vi";
     }
@@ -49,6 +51,9 @@ public class User {
 
     public boolean isOnline() { return isOnline; }
     public void setOnline(boolean online) { isOnline = online; }
+
+    public boolean isShowOnlineStatus() { return showOnlineStatus; }
+    public void setShowOnlineStatus(boolean showOnlineStatus) { this.showOnlineStatus = showOnlineStatus; }
 
     public long getLastSeen() { return lastSeen; }
     public void setLastSeen(long lastSeen) { this.lastSeen = lastSeen; }

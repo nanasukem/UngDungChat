@@ -165,6 +165,7 @@
                 android:paddingVertical="5dp">
 
                 <View
+                    android:id="@+id/viewOnlineDot"
                     android:layout_width="8dp"
                     android:layout_height="8dp"
                     android:background="@drawable/bg_online_dot" />
@@ -343,8 +344,12 @@
 
             <!-- Trạng thái -->
             <LinearLayout
+                android:id="@+id/rowActiveStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:minHeight="54dp"
                 android:orientation="horizontal"
@@ -368,12 +373,21 @@
                     android:textColor="?attr/colorOnSurface" />
 
                 <TextView
+                    android:id="@+id/tvStatusValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
                     android:text="@string/status_online"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="@color/status_online_text"
                     android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <com.google.android.material.divider.MaterialDivider

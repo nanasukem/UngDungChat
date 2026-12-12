@@ -2,6 +2,7 @@ package com.cocotalk.application.ui.main;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import com.cocotalk.application.R;
 import com.cocotalk.application.databinding.ActivityMainBinding;
+import com.cocotalk.application.notification.FriendNotifier;
 import com.cocotalk.application.ui.contacts.ContactsFragment;
 import com.cocotalk.application.ui.conversations.ConversationsFragment;
 import com.cocotalk.application.ui.profile.ProfileFragment;
@@ -20,9 +22,13 @@ import com.cocotalk.application.ZegoCallManager;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.data.repository.AuthRepo;
 import com.cocotalk.application.data.repository.UserRepo;
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.firebase.auth.FirebaseUser;
 
 public class MainActivity extends AppCompatActivity {
+    public static final String EXTRA_OPEN_TAB = "extra_open_tab";
+    public static final String TAB_CONTACTS = "contacts";
+
     private ActivityMainBinding binding;
 
     // Android 13+: phải xin quyền mới hiện được thông báo tin nhắn
@@ -43,8 +49,24 @@ public class MainActivity extends AppCompatActivity {
         requestNotificationPermission();
 
         if (savedInstanceState == null) {
-            loadFragment(new ConversationsFragment());
+            if (TAB_CONTACTS.equals(getIntent().getStringExtra(EXTRA_OPEN_TAB))) {
+                binding.bottomNavigation.setSelectedItemId(R.id.nav_contacts);
+                loadFragment(new ContactsFragment());
+            } else {
+                loadFragment(new ConversationsFragment());
+            }
         }
+
+        // Gắn badge đỏ số lời mời kết bạn mới lên tab Danh bạ
+        FriendNotifier.get(this).getPendingIncomingCount().observe(this, count -> {
+            if (count != null && count > 0) {
+                BadgeDrawable badge = binding.bottomNavigation.getOrCreateBadge(R.id.nav_contacts);
+                badge.setVisible(true);
+                badge.setNumber(count);
+            } else {
+                binding.bottomNavigation.removeBadge(R.id.nav_contacts);
+            }
+        });
 
         binding.bottomNavigation.setOnItemSelectedListener(item -> {
             Fragment selectedFragment = null;
@@ -63,6 +85,15 @@ public class MainActivity extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (TAB_CONTACTS.equals(intent.getStringExtra(EXTRA_OPEN_TAB))) {
+            binding.bottomNavigation.setSelectedItemId(R.id.nav_contacts);
+        }
     }
 
     private void requestNotificationPermission() {

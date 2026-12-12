@@ -12,6 +12,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -119,6 +120,7 @@ public class ProfileFragment extends Fragment {
         binding.avatarContainer.setOnClickListener(v -> showAvatarOptions());
         binding.actionChangeAvatar.setOnClickListener(v -> showAvatarOptions());
 
+        binding.rowActiveStatus.setOnClickListener(v -> showActiveStatusPicker());
         binding.rowLanguage.setOnClickListener(v -> showLanguagePicker());
         binding.rowSettings.setOnClickListener(v -> openSettings());
 
@@ -150,7 +152,9 @@ public class ProfileFragment extends Fragment {
 
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
             if (error != null && !error.isEmpty() && getContext() != null) {
-                Toast.makeText(getContext(), error, Toast.LENGTH_LONG).show();
+                if (authRepo.getCurrentUid() != null) {
+                    Toast.makeText(getContext(), error, Toast.LENGTH_LONG).show();
+                }
                 viewModel.clearError();
             }
         });
@@ -174,6 +178,73 @@ public class ProfileFragment extends Fragment {
         }
 
         AvatarUtils.bind(binding.tvAvatarInitial, binding.imgAvatar, name, user.getAvatarUrl());
+
+        if (getContext() != null && user.getUid() != null) {
+            UserRepo.cacheShowOnlineStatus(requireContext(), user.getUid(), user.isShowOnlineStatus());
+        }
+        updateActiveStatusUi(user.isShowOnlineStatus());
+    }
+
+    private void updateActiveStatusUi(boolean showOnlineStatus) {
+        if (binding == null || getContext() == null) return;
+        binding.viewOnlineDot.setVisibility(showOnlineStatus ? View.VISIBLE : View.GONE);
+        if (showOnlineStatus) {
+            binding.tvStatusValue.setText(R.string.status_online);
+            binding.tvStatusValue.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.status_online_text));
+        } else {
+            binding.tvStatusValue.setText(R.string.status_hidden);
+            binding.tvStatusValue.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.md_on_surface_variant));
+        }
+    }
+
+    private void showActiveStatusPicker() {
+        if (getContext() == null) return;
+        String uid = authRepo.getCurrentUid();
+        if (uid == null) return;
+
+        boolean currentShow = latestUser != null
+                ? latestUser.isShowOnlineStatus()
+                : UserRepo.isShowOnlineStatusCached(requireContext(), uid);
+
+        String[] options = {
+                getString(R.string.status_option_active),
+                getString(R.string.status_option_hidden)
+        };
+        int checked = currentShow ? 0 : 1;
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.status_picker_title)
+                .setSingleChoiceItems(options, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    boolean chosenShow = (which == 0);
+                    if (chosenShow == currentShow) return;
+
+                    updateActiveStatusUi(chosenShow);
+                    userRepo.updateShowOnlineStatus(uid, chosenShow, new UserRepo.CompleteCallback() {
+                        @Override
+                        public void onSuccess() {
+                            if (!isAdded() || getContext() == null) return;
+                            Toast.makeText(
+                                    getContext(),
+                                    chosenShow ? R.string.msg_status_updated_on : R.string.msg_status_updated_off,
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (!isAdded() || getContext() == null) return;
+                            updateActiveStatusUi(currentShow);
+                            if (message != null) {
+                                Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    });
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
     }
 
     private void showAvatarOptions() {

@@ -181,6 +181,14 @@ public class AddFriendViewModel extends ViewModel {
                     isLoading.postValue(false);
                     relationState.postValue(RelationState.ACCEPTED);
                     statusToastResId.postValue(acceptedMsgResId);
+                    android.content.Context ctx = com.cocotalk.application.CocoTalkApp.getInstance();
+                    if (ctx != null) {
+                        String name = target.getDisplayName() != null && !target.getDisplayName().trim().isEmpty()
+                                ? target.getDisplayName().trim()
+                                : ctx.getString(com.cocotalk.application.R.string.unknown_user);
+                        com.cocotalk.application.notification.FriendNotifier.showBecameFriends(
+                                ctx, currentUid, target.getUid(), name);
+                    }
                 }
 
                 @Override

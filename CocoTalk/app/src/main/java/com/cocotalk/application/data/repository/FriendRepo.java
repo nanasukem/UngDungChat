@@ -6,17 +6,23 @@ import androidx.annotation.Nullable;
 import com.cocotalk.application.data.model.FriendRequest;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.utils.Constants;
+import com.cocotalk.application.utils.MessageText;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class FriendRepo {
@@ -244,8 +250,93 @@ public class FriendRepo {
         batch.update(theirFriendRef, "status", Constants.FRIEND_STATUS_ACCEPTED);
 
         batch.commit()
-                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnSuccessListener(unused -> {
+                    createFriendAcceptedConversation(currentUid, friendUid);
+                    callback.onSuccess();
+                })
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    /**
+     * Sau khi đồng ý kết bạn, tự động tạo/cập nhật cuộc trò chuyện 1-1 và ghi tin hệ thống
+     * Cuộc trò chuyện hiện ngay trong tab Tin nhắn của cả 2 phía.
+     */
+    private void createFriendAcceptedConversation(@NonNull String accepterUid,
+                                                  @NonNull String senderUid) {
+        final String[] names = new String[]{"", ""};
+        AtomicInteger remaining = new AtomicInteger(2);
+
+        Runnable writeConversation = () -> {
+            long now = System.currentTimeMillis();
+            String conversationId = ChatRepo.directConversationId(accepterUid, senderUid);
+            List<String> members = new ArrayList<>(Arrays.asList(accepterUid, senderUid));
+            Collections.sort(members);
+
+            String accepterName = names[0];
+            String senderName = names[1];
+            List<String> targetNames = Collections.singletonList(senderName);
+
+            DocumentReference convRef = db.collection(Constants.KEY_COLLECTION_CONVERSATIONS)
+                    .document(conversationId);
+            DocumentReference msgRef = convRef.collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
+                    .document();
+
+            Map<String, Object> msgData = new HashMap<>();
+            msgData.put("senderId", accepterUid);
+            msgData.put("type", Constants.MSG_TYPE_SYSTEM);
+            msgData.put("text", "Các bạn đã trở thành bạn bè");
+            msgData.put("systemAction", MessageText.SYS_FRIEND_ACCEPTED);
+            msgData.put("actorName", accepterName);
+            msgData.put("targetNames", targetNames);
+            msgData.put("attachments", new ArrayList<>());
+            msgData.put("seenBy", Collections.singletonList(accepterUid));
+            msgData.put("isRecalled", false);
+            msgData.put("isPinned", false);
+            msgData.put("createdAt", FieldValue.serverTimestamp());
+
+            Map<String, Object> lastSystem = new HashMap<>();
+            lastSystem.put("action", MessageText.SYS_FRIEND_ACCEPTED);
+            lastSystem.put("actorUid", accepterUid);
+            lastSystem.put("actorName", accepterName);
+            lastSystem.put("targetNames", targetNames);
+
+            Map<String, Object> unreadMap = new HashMap<>();
+            unreadMap.put(senderUid, FieldValue.increment(1L));
+            unreadMap.put(accepterUid, 0L);
+
+            Map<String, Object> convData = new HashMap<>();
+            convData.put("type", Constants.CONVERSATION_TYPE_DIRECT);
+            convData.put("members", members);
+            convData.put("lastMessage", "Các bạn đã trở thành bạn bè");
+            convData.put("lastMessageType", Constants.MSG_TYPE_SYSTEM);
+            convData.put("lastSenderId", "");
+            convData.put("lastSystem", lastSystem);
+            convData.put("lastMessageTime", FieldValue.serverTimestamp());
+            convData.put("unreadCount", unreadMap);
+
+            WriteBatch convBatch = db.batch();
+            convBatch.set(convRef, convData, SetOptions.merge());
+            convBatch.set(msgRef, msgData);
+            convBatch.commit();
+        };
+
+        db.collection(Constants.KEY_COLLECTION_USERS).document(accepterUid).get()
+                .addOnCompleteListener(t -> {
+                    if (t.isSuccessful() && t.getResult() != null && t.getResult().exists()) {
+                        String n = t.getResult().getString("displayName");
+                        if (n != null) names[0] = n.trim();
+                    }
+                    if (remaining.decrementAndGet() == 0) writeConversation.run();
+                });
+
+        db.collection(Constants.KEY_COLLECTION_USERS).document(senderUid).get()
+                .addOnCompleteListener(t -> {
+                    if (t.isSuccessful() && t.getResult() != null && t.getResult().exists()) {
+                        String n = t.getResult().getString("displayName");
+                        if (n != null) names[1] = n.trim();
+                    }
+                    if (remaining.decrementAndGet() == 0) writeConversation.run();
+                });
     }
 
     /**

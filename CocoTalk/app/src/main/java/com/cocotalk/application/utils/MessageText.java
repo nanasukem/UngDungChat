@@ -8,6 +8,8 @@ import androidx.annotation.Nullable;
 import com.cocotalk.application.R;
 import com.cocotalk.application.data.model.Conversation;
 import com.cocotalk.application.data.model.Message;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +38,8 @@ public final class MessageText {
      * rỗng nếu tự đặt cho mình; systemNickname = biệt danh mới, rỗng nếu gỡ.
      */
     public static final String SYS_NICKNAME = "nickname";
+    /** Hai người vừa trở thành bạn bè (tạo phòng chat 1-1 + tin hệ thống). */
+    public static final String SYS_FRIEND_ACCEPTED = "friend_accepted";
 
     /** lastMessageType khi tin cuối đã bị thu hồi. */
     public static final String TYPE_RECALLED = "recalled";
@@ -114,7 +118,7 @@ public final class MessageText {
         if (Constants.MSG_TYPE_SYSTEM.equals(type)) {
             Map<String, Object> s = c.getLastSystem();
             if (s == null) return saved;
-            return systemText(context, str(s.get("action")), str(s.get("actorName")),
+            return systemText(context, str(s.get("action")), str(s.get("actorUid")), str(s.get("actorName")),
                     toStringList(s.get("targetNames")), str(s.get("groupName")),
                     str(s.get("nickname")), saved);
         }
@@ -126,7 +130,7 @@ public final class MessageText {
 
     @NonNull
     public static String systemText(@NonNull Context context, @NonNull Message m) {
-        return systemText(context, m.getSystemAction(), m.getActorName(), m.getTargetNames(),
+        return systemText(context, m.getSystemAction(), m.getSenderId(), m.getActorName(), m.getTargetNames(),
                 m.getSystemGroupName(), m.getSystemNickname(), m.getText());
     }
 
@@ -137,12 +141,24 @@ public final class MessageText {
                                     @Nullable List<String> targetNames,
                                     @Nullable String groupName,
                                     @Nullable String fallbackText) {
-        return systemText(context, action, actorName, targetNames, groupName, null, fallbackText);
+        return systemText(context, action, null, actorName, targetNames, groupName, null, fallbackText);
     }
 
     @NonNull
     public static String systemText(@NonNull Context context,
                                     @Nullable String action,
+                                    @Nullable String actorName,
+                                    @Nullable List<String> targetNames,
+                                    @Nullable String groupName,
+                                    @Nullable String nickname,
+                                    @Nullable String fallbackText) {
+        return systemText(context, action, null, actorName, targetNames, groupName, nickname, fallbackText);
+    }
+
+    @NonNull
+    public static String systemText(@NonNull Context context,
+                                    @Nullable String action,
+                                    @Nullable String actorUid,
                                     @Nullable String actorName,
                                     @Nullable List<String> targetNames,
                                     @Nullable String groupName,
@@ -181,6 +197,14 @@ public final class MessageText {
                 return cleared
                         ? context.getString(R.string.sys_nickname_cleared, actor, targets)
                         : context.getString(R.string.sys_nickname_set, actor, targets, nickname);
+            }
+            case SYS_FRIEND_ACCEPTED: {
+                FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+                String viewerUid = currentUser != null ? currentUser.getUid() : null;
+                if (viewerUid != null && viewerUid.equals(actorUid)) {
+                    return context.getString(R.string.msg_became_friends, targets);
+                }
+                return context.getString(R.string.notif_friend_accepted_sender_body, actor);
             }
             default:
                 return fallback;

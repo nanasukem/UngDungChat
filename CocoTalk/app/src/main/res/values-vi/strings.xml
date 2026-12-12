@@ -438,4 +438,22 @@
     <string name="register_phone_exists_msg">Số điện thoại này đã có tài khoản CocoTalk. Vui lòng đăng nhập hoặc chọn Quên mật khẩu.</string>
     <string name="register_switch_to_login">Chuyển sang Đăng nhập</string>
     <string name="error_phone_not_registered">Số điện thoại này chưa đăng ký tài khoản CocoTalk. Vui lòng tạo tài khoản mới.</string>
+    <string name="status_hidden">Đang ẩn</string>
+    <string name="status_picker_title">Trạng thái hoạt động</string>
+    <string name="status_option_active">Đang hoạt động (Hiển thị với người khác)</string>
+    <string name="status_option_hidden">Tắt (Ẩn trạng thái với người khác)</string>
+    <string name="msg_status_updated_on">Đã bật hiển thị trạng thái hoạt động</string>
+    <string name="msg_status_updated_off">Đã tắt hiển thị trạng thái hoạt động</string>
+    <string name="notif_friend_accepted_title">Lời mời kết bạn</string>
+    <string name="notif_friend_accepted_sender_body">%1$s đã chấp nhận lời mời kết bạn của bạn</string>
+    <string name="msg_became_friends">Bạn và %1$s đã trở thành bạn bè</string>
+    <string name="change_password_reauth_title">Xác thực mật khẩu hiện tại</string>
+    <string name="change_password_reauth_msg">Vui lòng nhập mật khẩu hiện tại để xác nhận chính chủ trước khi đặt mật khẩu mới.</string>
+    <string name="change_password_old_hint">Mật khẩu hiện tại</string>
+    <string name="error_current_password_wrong">Mật khẩu hiện tại không đúng. Vui lòng thử lại.</string>
+    <string name="action_continue">Tiếp tục</string>
+    <string name="error_password_same_as_old">Mật khẩu mới không được trùng với mật khẩu hiện tại.</string>
+    <string name="msg_password_changed_relogin">Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.</string>
+    <string name="notif_friend_request_title">Lời mời kết bạn mới</string>
+    <string name="notif_friend_request_body">%1$s đã gửi lời mời kết bạn đến bạn</string>
 </resources>

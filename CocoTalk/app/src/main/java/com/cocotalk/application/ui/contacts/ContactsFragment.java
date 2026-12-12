@@ -80,8 +80,12 @@ public class ContactsFragment extends Fragment {
             @Override
             public void onAccept(FriendRepo.FriendItem item) {
                 String currentUid = authRepo.getCurrentUid();
-                if (currentUid == null) return;
-                viewModel.acceptRequest(currentUid, item.getRequest().getFriendUid());
+                if (currentUid == null || getContext() == null) return;
+                String friendName = item.getUser() != null && item.getUser().getDisplayName() != null
+                        && !item.getUser().getDisplayName().trim().isEmpty()
+                        ? item.getUser().getDisplayName().trim()
+                        : getString(R.string.unknown_user);
+                viewModel.acceptRequest(currentUid, item.getRequest().getFriendUid(), friendName, requireContext());
             }
 
             @Override
@@ -134,9 +138,18 @@ public class ContactsFragment extends Fragment {
             }
         });
 
+        viewModel.getToastMessageText().observe(getViewLifecycleOwner(), msgText -> {
+            if (msgText != null && !msgText.isEmpty() && getContext() != null) {
+                Toast.makeText(getContext(), msgText, Toast.LENGTH_LONG).show();
+                viewModel.clearToastText();
+            }
+        });
+
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), message -> {
             if (message != null && !message.isEmpty() && getContext() != null) {
-                Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                if (authRepo.getCurrentUid() != null) {
+                    Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                }
                 viewModel.clearError();
             }
         });

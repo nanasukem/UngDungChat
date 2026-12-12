@@ -250,10 +250,69 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void openChangePassword() {
         FirebaseUser currentUser = authRepo.getCurrentUser();
+        if (currentUser == null) {
+            Toast.makeText(this, R.string.msg_not_logged_in, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String phone = currentUser.getPhoneNumber() != null
+                ? PhoneUtils.normalizePhone(currentUser.getPhoneNumber())
+                : "";
+
+        if (!authRepo.currentUserHasPasswordProvider()) {
+            launchSetPasswordActivity(phone, null);
+            return;
+        }
+
+        // Bắt buộc xác thực mật khẩu hiện tại trước khi cho phép đặt mật khẩu mới
+        EditText input = new EditText(this);
+        input.setHint(R.string.change_password_old_hint);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setSingleLine(true);
+
+        int padH = (int) (20 * getResources().getDisplayMetrics().density);
+        int padV = (int) (8 * getResources().getDisplayMetrics().density);
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(padH, padV, padH, padV);
+        container.addView(input);
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.change_password_reauth_title)
+                .setMessage(R.string.change_password_reauth_msg)
+                .setView(container)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .setPositiveButton(R.string.action_continue, (dialog, which) -> {
+                    String oldPassword = input.getText() != null ? input.getText().toString() : "";
+                    if (oldPassword.length() < 6) {
+                        Toast.makeText(this, R.string.error_password_too_short, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    binding.rowChangePassword.setEnabled(false);
+                    authRepo.reauthenticateWithPhonePassword(phone, oldPassword, new AuthRepo.CompleteCallback() {
+                        @Override
+                        public void onSuccess() {
+                            binding.rowChangePassword.setEnabled(true);
+                            launchSetPasswordActivity(phone, oldPassword);
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            binding.rowChangePassword.setEnabled(true);
+                            Toast.makeText(SettingsActivity.this,
+                                    R.string.error_current_password_wrong, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                })
+                .show();
+    }
+
+    private void launchSetPasswordActivity(@NonNull String phone, @Nullable String oldPassword) {
         Intent intent = new Intent(this, SetPasswordActivity.class);
-        intent.putExtra(SetPasswordActivity.EXTRA_FLOW_MODE, OtpActivity.FLOW_FORGOT_PASSWORD);
-        if (currentUser != null && currentUser.getPhoneNumber() != null) {
-            intent.putExtra(SetPasswordActivity.EXTRA_PHONE, currentUser.getPhoneNumber());
+        intent.putExtra(SetPasswordActivity.EXTRA_FLOW_MODE, SetPasswordActivity.FLOW_CHANGE_PASSWORD);
+        if (!phone.isEmpty()) {
+            intent.putExtra(SetPasswordActivity.EXTRA_PHONE, phone);
+        }
+        if (oldPassword != null && !oldPassword.isEmpty()) {
+            intent.putExtra(SetPasswordActivity.EXTRA_OLD_PASSWORD, oldPassword);
         }
         startActivity(intent);
     }

@@ -43,6 +43,14 @@ public class SplashActivity extends AppCompatActivity {
     }
 
     private void checkAuthAndRoute() {
+        if (com.cocotalk.application.ui.auth.SetPasswordActivity.isPendingPasswordReset(this)) {
+            // Người dùng tắt app giữa chừng khi chưa hoàn tất đặt lại mật khẩu -> đăng xuất phiên OTP tạm
+            com.cocotalk.application.ui.auth.SetPasswordActivity.setPendingPasswordReset(this, false);
+            authRepo.signOut();
+            navigateTo(LoginActivity.class);
+            return;
+        }
+
         FirebaseUser currentUser = authRepo.getCurrentUser();
         if (currentUser == null) {
             navigateTo(LoginActivity.class);
@@ -54,6 +62,7 @@ public class SplashActivity extends AppCompatActivity {
             @Override
             public void onResult(User user) {
                 if (user != null && user.getDisplayName() != null && !user.getDisplayName().trim().isEmpty()) {
+                    UserRepo.cacheShowOnlineStatus(SplashActivity.this, uid, user.isShowOnlineStatus());
                     userRepo.updateOnlineStatus(uid, true);
                     userRepo.refreshFcmToken(uid);
                     userRepo.backfillAllPhoneIndexes();

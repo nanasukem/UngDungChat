@@ -1,8 +1,11 @@
 package com.cocotalk.application.data.repository;
 
+import android.content.Context;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.cocotalk.application.CocoTalkApp;
 import com.cocotalk.application.data.model.User;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.PhoneUtils;
@@ -159,12 +162,15 @@ public class UserRepo {
         if (bio != null) {
             user.setBio(bio);
         }
+        Boolean showStatus = snapshot.getBoolean("showOnlineStatus");
+        boolean showOnlineStatus = (showStatus == null) || showStatus;
+        user.setShowOnlineStatus(showOnlineStatus);
         Boolean isOnline = snapshot.getBoolean("isOnline");
         if (isOnline == null) {
             isOnline = snapshot.getBoolean("online");
         }
-        user.setOnline(isOnline != null && isOnline);
-        user.setLastSeen(extractMillis(snapshot.get("lastSeen")));
+        user.setOnline(showOnlineStatus && isOnline != null && isOnline);
+        user.setLastSeen(showOnlineStatus ? extractMillis(snapshot.get("lastSeen")) : 0L);
         String fcmToken = snapshot.getString("fcmToken");
         if (fcmToken != null) {
             user.setFcmToken(fcmToken);
@@ -230,7 +236,8 @@ public class UserRepo {
         data.put("nameLower", user.getNameLower());
         data.put("avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
         data.put("bio", user.getBio() != null ? user.getBio() : "");
-        data.put("isOnline", true);
+        data.put("isOnline", user.isShowOnlineStatus());
+        data.put("showOnlineStatus", user.isShowOnlineStatus());
         data.put("lastSeen", System.currentTimeMillis());
         data.put("language", user.getLanguage() != null ? user.getLanguage() : "vi");
 
@@ -278,13 +285,57 @@ public class UserRepo {
                 });
     }
 
+    private static final String PREF_SHOW_ONLINE_PREFIX = "show_online_status_";
+
+    public static boolean isShowOnlineStatusCached(@Nullable Context context, @NonNull String uid) {
+        if (context == null) return true;
+        return context.getSharedPreferences(Constants.PREF_NAME, Context.MODE_PRIVATE)
+                .getBoolean(PREF_SHOW_ONLINE_PREFIX + uid, true);
+    }
+
+    public static void cacheShowOnlineStatus(@Nullable Context context,
+                                             @NonNull String uid,
+                                             boolean showOnlineStatus) {
+        if (context == null) return;
+        context.getSharedPreferences(Constants.PREF_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_SHOW_ONLINE_PREFIX + uid, showOnlineStatus)
+                .apply();
+    }
+
     public void updateOnlineStatus(@NonNull String uid, boolean isOnline) {
+        boolean allowOnline = isShowOnlineStatusCached(CocoTalkApp.getInstance(), uid);
         Map<String, Object> updates = new HashMap<>();
-        updates.put("isOnline", isOnline);
-        updates.put("lastSeen", System.currentTimeMillis());
+        if (!allowOnline) {
+            updates.put("isOnline", false);
+        } else {
+            updates.put("isOnline", isOnline);
+            updates.put("lastSeen", System.currentTimeMillis());
+        }
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
                 .update(updates);
+    }
+
+    public void updateShowOnlineStatus(@NonNull String uid,
+                                       boolean showOnlineStatus,
+                                       @Nullable CompleteCallback callback) {
+        cacheShowOnlineStatus(CocoTalkApp.getInstance(), uid, showOnlineStatus);
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("showOnlineStatus", showOnlineStatus);
+        updates.put("isOnline", showOnlineStatus);
+        if (showOnlineStatus) {
+            updates.put("lastSeen", System.currentTimeMillis());
+        }
+        db.collection(Constants.KEY_COLLECTION_USERS)
+                .document(uid)
+                .set(updates, SetOptions.merge())
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) callback.onSuccess();
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) callback.onError(e.getMessage());
+                });
     }
 
     public void updateLanguage(@NonNull String uid, @NonNull String language) {

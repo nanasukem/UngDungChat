@@ -29,6 +29,7 @@ public class AuthViewModel extends ViewModel {
     private final MutableLiveData<String> verificationIdLive = new MutableLiveData<>();
     private final MutableLiveData<FirebaseUser> otpVerifiedUser = new MutableLiveData<>();
     private final MutableLiveData<Boolean> passwordUpdated = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> passwordSameAsOld = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> hasExistingProfile = new MutableLiveData<>();
     private final MutableLiveData<Boolean> profileSaved = new MutableLiveData<>(false);
 
@@ -49,6 +50,7 @@ public class AuthViewModel extends ViewModel {
     public LiveData<String> getVerificationIdLive() { return verificationIdLive; }
     public LiveData<FirebaseUser> getOtpVerifiedUser() { return otpVerifiedUser; }
     public LiveData<Boolean> getPasswordUpdated() { return passwordUpdated; }
+    public LiveData<Boolean> getPasswordSameAsOld() { return passwordSameAsOld; }
     public LiveData<Boolean> getHasExistingProfile() { return hasExistingProfile; }
     public LiveData<Boolean> getProfileSaved() { return profileSaved; }
 
@@ -76,11 +78,16 @@ public class AuthViewModel extends ViewModel {
         otpVerifiedUser.setValue(null);
     }
 
+    public void clearPasswordSameAsOld() {
+        passwordSameAsOld.setValue(false);
+    }
+
     // Đăng nhập bằng SĐT + Mật khẩu.
     public void loginWithPassword(@NonNull String normalizedPhone, @NonNull String password) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
         loginPasswordFailed.setValue(false);
+        phoneNotRegistered.setValue(false);
 
         authRepo.signInWithPhonePassword(normalizedPhone, password, new AuthRepo.AuthCallback() {
             @Override
@@ -90,8 +97,22 @@ public class AuthViewModel extends ViewModel {
 
             @Override
             public void onError(String message) {
-                isLoading.postValue(false);
-                loginPasswordFailed.postValue(true);
+                // Phân biệt SĐT chưa đăng ký vs sai mật khẩu
+                userRepo.isPhoneIndexed(normalizedPhone, indexed -> {
+                    if (indexed) {
+                        isLoading.postValue(false);
+                        loginPasswordFailed.postValue(true);
+                        return;
+                    }
+                    authRepo.checkPhonePasswordExists(normalizedPhone, exists -> {
+                        isLoading.postValue(false);
+                        if (exists) {
+                            loginPasswordFailed.postValue(true);
+                        } else {
+                            phoneNotRegistered.postValue(true);
+                        }
+                    });
+                });
             }
         });
     }
@@ -185,6 +206,28 @@ public class AuthViewModel extends ViewModel {
     protected void onCleared() {
         super.onCleared();
         cancelOtpTimeout();
+    }
+
+    // Kiểm tra trước khi gửi OTP ở luồng Quên mật khẩu: nếu SĐT chưa đăng ký thì báo ngay KHÔNG gửi OTP.
+    public void sendOtpForForgotPassword(@NonNull String normalizedPhone, @NonNull Activity activity) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+        phoneNotRegistered.setValue(false);
+
+        userRepo.isPhoneIndexed(normalizedPhone, indexed -> {
+            if (indexed) {
+                sendOtp(normalizedPhone, activity, false, OtpActivity.FLOW_FORGOT_PASSWORD);
+                return;
+            }
+            authRepo.checkPhonePasswordExists(normalizedPhone, exists -> {
+                if (exists) {
+                    sendOtp(normalizedPhone, activity, false, OtpActivity.FLOW_FORGOT_PASSWORD);
+                } else {
+                    isLoading.postValue(false);
+                    phoneNotRegistered.postValue(true);
+                }
+            });
+        });
     }
 
     // Kiểm tra trước khi gửi OTP ở luồng Đăng ký: nếu SĐT đã đăng ký thì báo ngay KHÔNG gửi OTP.
@@ -290,6 +333,54 @@ public class AuthViewModel extends ViewModel {
         });
     }
 
+    // Quên mật khẩu: kiểm tra không cho đặt lại đúng mật khẩu cũ trước khi cập nhật
+    public void resetPasswordAfterOtp(@NonNull String normalizedPhone, @NonNull String newPassword) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+        passwordSameAsOld.setValue(false);
+
+        if (!authRepo.currentUserHasPasswordProvider()) {
+            setOrUpdatePassword(normalizedPhone, newPassword);
+            return;
+        }
+
+        authRepo.reauthenticateWithPhonePassword(normalizedPhone, newPassword, new AuthRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                // Xác thực thành công bằng mật khẩu vừa nhập => trùng mật khẩu cũ -> chặn lại
+                isLoading.postValue(false);
+                passwordSameAsOld.postValue(true);
+            }
+
+            @Override
+            public void onError(String message) {
+                // Không trùng mật khẩu cũ -> tiến hành đặt mật khẩu mới
+                setOrUpdatePassword(normalizedPhone, newPassword);
+            }
+        });
+    }
+
+    // Đổi mật khẩu từ Cài đặt: cập nhật mật khẩu mới rồi báo thành công để đăng xuất bắt buộc đăng nhập lại
+    public void changePasswordInSettings(@NonNull String normalizedPhone, @NonNull String newPassword) {
+        isLoading.setValue(true);
+        errorMessage.setValue(null);
+        passwordUpdated.setValue(false);
+
+        authRepo.setOrUpdatePassword(normalizedPhone, newPassword, new AuthRepo.CompleteCallback() {
+            @Override
+            public void onSuccess() {
+                isLoading.postValue(false);
+                passwordUpdated.postValue(true);
+            }
+
+            @Override
+            public void onError(String message) {
+                isLoading.postValue(false);
+                errorMessage.postValue(message);
+            }
+        });
+    }
+
     // Lưu mật khẩu mới sau khi xác thực OTP thành công
     public void setOrUpdatePassword(@NonNull String normalizedPhone, @NonNull String newPassword) {
         isLoading.setValue(true);
@@ -328,6 +419,7 @@ public class AuthViewModel extends ViewModel {
                         && user.getDisplayName() != null
                         && !user.getDisplayName().trim().isEmpty();
                 if (exists) {
+                    UserRepo.cacheShowOnlineStatus(com.cocotalk.application.CocoTalkApp.getInstance(), uid, user.isShowOnlineStatus());
                     userRepo.updateOnlineStatus(uid, true);
                     userRepo.refreshFcmToken(uid);
                 }

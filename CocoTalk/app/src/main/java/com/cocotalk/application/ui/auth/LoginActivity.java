@@ -243,8 +243,8 @@ public class LoginActivity extends AppCompatActivity {
             // Kiểm tra SĐT đã đăng ký trước khi gửi OTP
             viewModel.sendOtpForRegister(currentNormalizedPhone, this);
         } else {
-            // MODE_FORGOT_PASSWORD → gửi OTP
-            viewModel.sendOtp(currentNormalizedPhone, this, false, OtpActivity.FLOW_FORGOT_PASSWORD);
+            // MODE_FORGOT_PASSWORD → kiểm tra SĐT đã đăng ký trước khi gửi OTP
+            viewModel.sendOtpForForgotPassword(currentNormalizedPhone, this);
         }
     }
 

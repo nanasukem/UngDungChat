@@ -107,7 +107,7 @@ public class SearchUserActivity extends AppCompatActivity {
             @Override
             public void onAcceptRequest(@NonNull User user) {
                 if (user.getUid() != null) {
-                    viewModel.acceptFriendRequest(user.getUid());
+                    viewModel.acceptFriendRequest(user.getUid(), user.getDisplayName());
                 }
             }
         });

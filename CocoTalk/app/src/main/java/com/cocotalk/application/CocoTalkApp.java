@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.cocotalk.application.data.repository.UserRepo;
+import com.cocotalk.application.notification.FriendNotifier;
 import com.cocotalk.application.notification.MessageNotifier;
 import com.cocotalk.application.ui.settings.PinLockActivity;
 import com.cocotalk.application.utils.AppLockHelper;
@@ -42,11 +43,14 @@ public class CocoTalkApp extends Application {
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {
             FirebaseUser user = auth.getCurrentUser();
             MessageNotifier notifier = MessageNotifier.get(this);
+            FriendNotifier friendNotifier = FriendNotifier.get(this);
             if (user != null) {
                 notifier.start(user.getUid());
+                friendNotifier.start(user.getUid());
                 new UserRepo().refreshFcmToken(user.getUid());
             } else {
                 notifier.stop();
+                friendNotifier.stop();
             }
         });
     }

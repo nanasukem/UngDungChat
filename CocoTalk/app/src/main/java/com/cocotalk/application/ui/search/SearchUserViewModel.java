@@ -253,13 +253,21 @@ public class SearchUserViewModel extends ViewModel {
         });
     }
 
-    public void acceptFriendRequest(@NonNull String targetUid) {
+    public void acceptFriendRequest(@NonNull String targetUid, @Nullable String targetName) {
         String myUid = authRepo.getCurrentUid();
         if (myUid == null) return;
         friendRepo.acceptFriendRequest(myUid, targetUid, new FriendRepo.CompleteCallback() {
             @Override
             public void onSuccess() {
                 toastMessageRes.postValue(R.string.msg_friend_request_accepted);
+                android.content.Context ctx = com.cocotalk.application.CocoTalkApp.getInstance();
+                if (ctx != null) {
+                    String name = (targetName != null && !targetName.trim().isEmpty())
+                            ? targetName.trim()
+                            : ctx.getString(R.string.unknown_user);
+                    com.cocotalk.application.notification.FriendNotifier.showBecameFriends(
+                            ctx, myUid, targetUid, name);
+                }
             }
 
             @Override

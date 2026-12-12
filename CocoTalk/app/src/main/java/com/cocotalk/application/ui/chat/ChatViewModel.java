@@ -68,6 +68,7 @@ public class ChatViewModel extends ViewModel {
     private String myUid;
     private List<String> members = new ArrayList<>();
     private boolean initialized;
+    private boolean messagesListenerDetached;
 
     public LiveData<List<Message>> getMessages() { return messages; }
     public LiveData<User> getOtherUser() { return otherUser; }
@@ -107,17 +108,7 @@ public class ChatViewModel extends ViewModel {
             return;
         }
 
-        messagesRegistration = chatRepo.listenMessages(conversationId, new ChatRepo.MessagesCallback() {
-            @Override
-            public void onResult(@NonNull List<Message> list) {
-                messages.setValue(list);
-            }
-
-            @Override
-            public void onError(String message) {
-                error.setValue(message);
-            }
-        });
+        attachMessagesListener();
 
         metaRegistration = chatRepo.listenMeta(conversationId, (delivered, typing, nicks) -> {
             deliveredAt.setValue(delivered);
@@ -253,13 +244,42 @@ public class ChatViewModel extends ViewModel {
         chatRepo.sendMessage(conversationId, conversationType, members, myUid, message, preview,
                 new ChatRepo.CompleteCallback() {
                     @Override
-                    public void onSuccess() { }
+                    public void onSuccess() {
+                        if (messagesListenerDetached) {
+                            attachMessagesListener();
+                        }
+                    }
 
                     @Override
                     public void onError(String msg) {
                         error.setValue(msg);
                     }
                 });
+    }
+
+    private void attachMessagesListener() {
+        if (messagesRegistration != null) {
+            messagesRegistration.remove();
+            messagesRegistration = null;
+        }
+        messagesListenerDetached = false;
+        messagesRegistration = chatRepo.listenMessages(conversationId, new ChatRepo.MessagesCallback() {
+            @Override
+            public void onResult(@NonNull List<Message> list) {
+                messages.setValue(list);
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isGroup() && message != null && message.contains("PERMISSION_DENIED")
+                        && (messages.getValue() == null || messages.getValue().isEmpty())) {
+                    messagesListenerDetached = true;
+                    messages.setValue(new ArrayList<>());
+                    return;
+                }
+                error.setValue(message);
+            }
+        });
     }
 
     /** Gửi sticker có sẵn trong app (chỉ lưu stickerId, không upload ảnh). */

@@ -433,9 +433,12 @@ public class ChatRepo {
                     if (name != null) user.setDisplayName(name);
                     user.setPhone(doc.getString("phone"));
                     user.setAvatarUrl(doc.getString("avatarUrl"));
+                    Boolean showStatus = doc.getBoolean("showOnlineStatus");
+                    boolean showOnlineStatus = (showStatus == null) || showStatus;
+                    user.setShowOnlineStatus(showOnlineStatus);
                     Boolean online = doc.getBoolean("isOnline");
-                    user.setOnline(online != null && online);
-                    user.setLastSeen(toMillis(doc.get("lastSeen")));
+                    user.setOnline(showOnlineStatus && online != null && online);
+                    user.setLastSeen(showOnlineStatus ? toMillis(doc.get("lastSeen")) : 0L);
                     listener.onUser(user);
                 });
     }

@@ -28,6 +28,7 @@ public class ContactsViewModel extends ViewModel {
     private final MutableLiveData<List<FriendRepo.FriendItem>> acceptedFriends =
             new MutableLiveData<>(Collections.emptyList());
     private final MutableLiveData<Integer> toastMessageRes = new MutableLiveData<>();
+    private final MutableLiveData<String> toastMessageText = new MutableLiveData<>();
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
 
     private ListenerRegistration friendsListener;
@@ -37,6 +38,7 @@ public class ContactsViewModel extends ViewModel {
     public LiveData<List<FriendRepo.FriendItem>> getSentRequests() { return sentRequests; }
     public LiveData<List<FriendRepo.FriendItem>> getAcceptedFriends() { return acceptedFriends; }
     public LiveData<Integer> getToastMessageRes() { return toastMessageRes; }
+    public LiveData<String> getToastMessageText() { return toastMessageText; }
     public LiveData<String> getErrorMessage() { return errorMessage; }
 
     public void startListening(@NonNull String currentUid) {
@@ -62,11 +64,17 @@ public class ContactsViewModel extends ViewModel {
         });
     }
 
-    public void acceptRequest(@NonNull String currentUid, @NonNull String friendUid) {
+    public void acceptRequest(@NonNull String currentUid,
+                              @NonNull String friendUid,
+                              @NonNull String friendName,
+                              @NonNull android.content.Context context) {
         friendRepo.acceptFriendRequest(currentUid, friendUid, new FriendRepo.CompleteCallback() {
             @Override
             public void onSuccess() {
-                toastMessageRes.postValue(R.string.msg_friend_request_accepted);
+                String msg = context.getString(R.string.msg_became_friends, friendName);
+                toastMessageText.postValue(msg);
+                com.cocotalk.application.notification.FriendNotifier.showBecameFriends(
+                        context.getApplicationContext(), currentUid, friendUid, friendName);
             }
 
             @Override
@@ -143,6 +151,10 @@ public class ContactsViewModel extends ViewModel {
 
     public void clearToast() {
         toastMessageRes.setValue(null);
+    }
+
+    public void clearToastText() {
+        toastMessageText.setValue(null);
     }
 
     public void clearError() {

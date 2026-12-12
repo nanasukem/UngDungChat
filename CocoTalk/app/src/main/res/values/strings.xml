@@ -440,4 +440,22 @@
     <string name="register_phone_exists_msg">This phone number is already associated with a CocoTalk account. Please log in or use Forgot password.</string>
     <string name="register_switch_to_login">Go to Log in</string>
     <string name="error_phone_not_registered">This phone number is not registered yet. Please create a new account.</string>
+    <string name="status_hidden">Hidden</string>
+    <string name="status_picker_title">Active status</string>
+    <string name="status_option_active">Active (Visible to others)</string>
+    <string name="status_option_hidden">Off (Hide active status)</string>
+    <string name="msg_status_updated_on">Active status turned on</string>
+    <string name="msg_status_updated_off">Active status hidden from others</string>
+    <string name="notif_friend_accepted_title">Friend request accepted</string>
+    <string name="notif_friend_accepted_sender_body">%1$s accepted your friend request</string>
+    <string name="msg_became_friends">You and %1$s are now friends</string>
+    <string name="change_password_reauth_title">Verify current password</string>
+    <string name="change_password_reauth_msg">Enter your current password to confirm it is you before setting a new password.</string>
+    <string name="change_password_old_hint">Current password</string>
+    <string name="error_current_password_wrong">Current password is incorrect. Please try again.</string>
+    <string name="action_continue">Continue</string>
+    <string name="error_password_same_as_old">New password must be different from your current password.</string>
+    <string name="msg_password_changed_relogin">Password updated. Please log in again with your new password.</string>
+    <string name="notif_friend_request_title">New friend request</string>
+    <string name="notif_friend_request_body">%1$s sent you a friend request</string>
 </resources>
