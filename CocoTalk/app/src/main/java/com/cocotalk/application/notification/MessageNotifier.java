@@ -189,6 +189,14 @@ public final class MessageNotifier {
         }
         createChannel(context);
 
+        String shownTitle = title;
+        String shownText = text;
+        if (com.cocotalk.application.utils.ChatVisibilityHelper.isHidden(
+                context, new com.cocotalk.application.data.repository.AuthRepo().getCurrentUid(), conversationId)) {
+            shownTitle = context.getString(R.string.app_name);
+            shownText = context.getString(R.string.hidden_chat_notification);
+        }
+
         Intent chat = new Intent(context, ChatActivity.class);
         chat.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversationId);
         chat.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE,
@@ -205,9 +213,9 @@ public final class MessageNotifier {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_chat)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentTitle(shownTitle)
+                .setContentText(shownText)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(shownText))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setColor(ContextCompat.getColor(context, R.color.md_primary))

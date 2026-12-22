@@ -75,6 +75,8 @@ public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_OTHER_UID = "extra_other_uid";
     public static final String EXTRA_TITLE = "extra_title";
     public static final String EXTRA_AVATAR_URL = "extra_avatar_url";
+    private static final String EXTRA_PIN_VERIFIED = "extra_pin_verified";
+    private static final String STATE_PIN_PENDING = "state_pin_pending";
 
     private ActivityChatBinding binding;
     private ChatViewModel viewModel;
@@ -97,6 +99,7 @@ public class ChatActivity extends AppCompatActivity {
     private String currentMyUid;
     @Nullable
     private Runnable pendingPinAction;
+    private boolean pinPending;
     private boolean iBlockedOther;
     private boolean otherBlockedMe;
     private boolean otherUserDeleted;
@@ -109,6 +112,20 @@ public class ChatActivity extends AppCompatActivity {
                         pendingPinAction = null;
                         if (result.getResultCode() == RESULT_OK && action != null && !isFinishing() && !isDestroyed()) {
                             action.run();
+                        }
+                    }
+            );
+
+    private final ActivityResultLauncher<Intent> openHiddenLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() == RESULT_OK) {
+                            pinPending = false;
+                            getIntent().putExtra(EXTRA_PIN_VERIFIED, true);
+                            recreate();
+                        } else {
+                            finish();
                         }
                     }
             );
@@ -202,6 +219,8 @@ public class ChatActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
 
         super.onCreate(savedInstanceState);
+
+        if (requireHiddenPin(savedInstanceState)) return;
 
         binding = ActivityChatBinding.inflate(getLayoutInflater());
 
@@ -361,6 +380,29 @@ public class ChatActivity extends AppCompatActivity {
                 ).show();
             }
         });
+    }
+
+    private boolean requireHiddenPin(@Nullable Bundle savedInstanceState) {
+        String uid = SampleData.ENABLED ? SampleData.MY_UID : new AuthRepo().getCurrentUid();
+        String id = getIntent().getStringExtra(EXTRA_CONVERSATION_ID);
+        if (uid == null || getIntent().getBooleanExtra(EXTRA_PIN_VERIFIED, false)
+                || !com.cocotalk.application.utils.ChatVisibilityHelper.isHidden(this, uid, id)) {
+            return false;
+        }
+        boolean alreadyAsking = savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_PIN_PENDING, false);
+        pinPending = true;
+        if (!alreadyAsking) {
+            openHiddenLauncher.launch(com.cocotalk.application.ui.settings.PinLockActivity
+                    .createHiddenVerifyIntent(this, uid));
+        }
+        return true;
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_PIN_PENDING, pinPending);
     }
 
     @Override

@@ -481,6 +481,7 @@
     <string name="action_hide_conversation">Hide conversation</string>
     <string name="action_unhide_conversation">Unhide conversation</string>
     <string name="hidden_chat_preview">Hidden conversation • Enter PIN to open</string>
+    <string name="hidden_chat_notification">You have a new message in a hidden conversation</string>
     <string name="hidden_pin_setup_title">Set hidden chat PIN</string>
     <string name="hidden_pin_setup_msg">Create a 4-digit PIN to protect hidden conversations. Search by name or enter your PIN in the search bar to find them.</string>
     <string name="hidden_pin_enter_hint">Enter 4-digit PIN</string>

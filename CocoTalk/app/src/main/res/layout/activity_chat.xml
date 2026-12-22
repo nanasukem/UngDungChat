@@ -297,16 +297,6 @@
                 tools:text="Nhớ nộp bài trước thứ 6 nha" />
         </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/pinnedList"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainerLow"
-        android:elevation="2dp"
-        android:orientation="vertical"
-        android:visibility="gone"
-        tools:visibility="visible" />
-
         <ImageView
             android:id="@+id/imgPinnedExpand"
             android:layout_width="24dp"
@@ -327,6 +317,16 @@
             android:src="@drawable/ic_close"
             app:tint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/pinnedList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurfaceContainerLow"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:visibility="gone"
+        tools:visibility="visible" />
 
     <FrameLayout
         android:layout_width="match_parent"

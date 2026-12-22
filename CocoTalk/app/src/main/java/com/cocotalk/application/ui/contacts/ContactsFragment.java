@@ -35,21 +35,6 @@ public class ContactsFragment extends Fragment {
     private List<FriendRepo.FriendItem> latestSent = Collections.emptyList();
     private List<FriendRepo.FriendItem> latestAccepted = Collections.emptyList();
     @Nullable
-    private Runnable pendingPinAction;
-
-    private final androidx.activity.result.ActivityResultLauncher<Intent> hiddenPinLauncher =
-            registerForActivityResult(
-                    new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-                    result -> {
-                        Runnable action = pendingPinAction;
-                        pendingPinAction = null;
-                        if (result.getResultCode() == android.app.Activity.RESULT_OK && action != null && isAdded()) {
-                            action.run();
-                        }
-                    }
-            );
-
-    @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container,
@@ -200,17 +185,7 @@ public class ContactsFragment extends Fragment {
                                                 @NonNull User user,
                                                 @NonNull String displayName) {
         if (getContext() == null || user.getUid() == null) return;
-        String convId = com.cocotalk.application.data.repository.ChatRepo
-                .directConversationId(myUid, user.getUid());
-        if (com.cocotalk.application.utils.ChatVisibilityHelper.isHidden(requireContext(), myUid, convId)) {
-            pendingPinAction = () -> ChatActivity.startDirect(
-                    requireContext(), myUid, user.getUid(), displayName, user.getAvatarUrl());
-            hiddenPinLauncher.launch(
-                    com.cocotalk.application.ui.settings.PinLockActivity
-                            .createHiddenVerifyIntent(requireContext(), myUid));
-        } else {
-            ChatActivity.startDirect(requireContext(), myUid, user.getUid(), displayName, user.getAvatarUrl());
-        }
+        ChatActivity.startDirect(requireContext(), myUid, user.getUid(), displayName, user.getAvatarUrl());
     }
 
     private void showFriendOptionsDialog(@NonNull FriendRepo.FriendItem item, @NonNull String displayName) {

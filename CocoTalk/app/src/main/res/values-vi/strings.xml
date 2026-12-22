@@ -479,6 +479,7 @@
     <string name="action_hide_conversation">Ẩn cuộc trò chuyện</string>
     <string name="action_unhide_conversation">Bỏ ẩn cuộc trò chuyện</string>
     <string name="hidden_chat_preview">Cuộc trò chuyện đã ẩn • Nhập mã PIN để mở</string>
+    <string name="hidden_chat_notification">Bạn có tin nhắn mới trong cuộc trò chuyện đã ẩn</string>
     <string name="hidden_pin_setup_title">Đặt mã PIN ẩn cuộc trò chuyện</string>
     <string name="hidden_pin_setup_msg">Tạo mã PIN 4 chữ số để bảo vệ cuộc trò chuyện đã ẩn. Sau này hãy vào thanh tìm kiếm nhập tên hoặc mã PIN để xem lại.</string>
     <string name="hidden_pin_enter_hint">Nhập mã PIN 4 chữ số</string>

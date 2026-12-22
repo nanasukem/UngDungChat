@@ -112,21 +112,21 @@ public class ConversationsFragment extends Fragment {
 
         myUid = SampleData.ENABLED ? SampleData.MY_UID : new AuthRepo().getCurrentUid();
 
-        adapter = new ConversationAdapter(myUid, (conversation, title, otherUid, avatarUrl) -> {
-            if (myUid != null && ChatVisibilityHelper.isHidden(requireContext(), myUid, conversation.getId())) {
-                promptVerifyHiddenPin(() ->
-                        ChatActivity.start(requireContext(), conversation.getId(), conversation.getType(),
-                                conversation.getMembers(), otherUid, title, avatarUrl));
-            } else {
+        adapter = new ConversationAdapter(myUid, (conversation, title, otherUid, avatarUrl) ->
                 ChatActivity.start(requireContext(), conversation.getId(), conversation.getType(),
-                        conversation.getMembers(), otherUid, title, avatarUrl);
-            }
-        });
+                        conversation.getMembers(), otherUid, title, avatarUrl));
         binding.rvConversations.setAdapter(adapter);
         refreshVisibilityState();
 
         adapter.setOnConversationMoreListener((conversation, pinned, anchor) -> {
             if (myUid == null || SampleData.ENABLED) return;
+            if (adapter.isHidden(conversation)) {
+                ConversationMenu menu = new ConversationMenu(requireContext());
+                menu.item(getString(R.string.action_unhide_conversation), false, false,
+                        () -> handleHideOrUnhide(conversation, true));
+                menu.show(anchor);
+                return;
+            }
             boolean isGroup = Constants.CONVERSATION_TYPE_GROUP.equals(conversation.getType());
             String otherUid = isGroup ? null : ConversationsViewModel.otherMember(conversation, myUid);
             if (otherUid == null) {
@@ -272,6 +272,8 @@ public class ConversationsFragment extends Fragment {
             menu.item(getString(isBlocked ? R.string.conversations_action_unblock : R.string.contacts_action_block),
                     false, false, () -> handleBlockOrUnblock(otherUid, isBlocked));
         }
+        menu.item(getString(R.string.action_hide_conversation), false, false,
+                () -> handleHideOrUnhide(conversation, false));
         menu.divider();
         menu.item(getString(R.string.menu_delete_conversation), true, false, () -> confirmDeleteConversation(conversation));
         menu.show(anchor);
