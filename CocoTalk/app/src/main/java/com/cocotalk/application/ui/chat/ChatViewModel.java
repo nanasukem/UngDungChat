@@ -24,11 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Giữ tin nhắn và thông tin người kia cho màn hình Chat.
- * Listener Firestore nằm trong ViewModel (không nằm trong Activity) nên khi xoay màn hình
- * danh sách tin nhắn được giữ nguyên, không tải lại, không bị nhân đôi.
- */
 public class ChatViewModel extends ViewModel {
     private final ChatRepo chatRepo = new ChatRepo();
     private final GroupRepo groupRepo = new GroupRepo();
@@ -39,18 +34,13 @@ public class ChatViewModel extends ViewModel {
     private final MutableLiveData<String> error = new MutableLiveData<>();
     private final MutableLiveData<Map<String, Long>> deliveredAt = new MutableLiveData<>(new HashMap<>());
     private final MutableLiveData<Map<String, Long>> typingAt = new MutableLiveData<>(new HashMap<>());
-    /** uid → biệt danh trong cuộc trò chuyện này (chat 1-1 và nhóm). */
     private final MutableLiveData<Map<String, String>> nicknames = new MutableLiveData<>(new HashMap<>());
-    /** Tên thật của mình – ghi vào tin hệ thống khi đặt biệt danh. */
     private String myName = "";
-    // Chat nhóm: thông tin nhóm realtime + thông tin các thành viên
     private final MutableLiveData<Conversation> group = new MutableLiveData<>();
     private final MutableLiveData<Map<String, User>> memberUsers = new MutableLiveData<>(new HashMap<>());
-    /** true khi mình bị xóa khỏi nhóm / đã rời nhóm / nhóm bị xóa → màn hình Chat tự đóng. */
     private final MutableLiveData<Boolean> removedFromGroup = new MutableLiveData<>(false);
     private final Map<String, User> memberCache = new HashMap<>();
 
-    // "Đang nhập": báo lại mỗi 3 giây khi còn gõ, tự tắt sau 4 giây ngừng gõ
     private static final long TYPING_REFRESH_MS = 3_000L;
     private static final long TYPING_IDLE_MS = 4_000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -76,7 +66,6 @@ public class ChatViewModel extends ViewModel {
     public LiveData<Map<String, Long>> getDeliveredAt() { return deliveredAt; }
     public LiveData<Map<String, Long>> getTypingAt() { return typingAt; }
     public LiveData<Map<String, String>> getNicknames() { return nicknames; }
-    /** Tên thật của mình (rỗng nếu chưa tải xong). */
     public String getMyName() { return myName; }
     public String getMyUid() { return myUid; }
     public LiveData<Conversation> getGroup() { return group; }
@@ -89,7 +78,7 @@ public class ChatViewModel extends ViewModel {
                      @NonNull String myUid,
                      @Nullable String otherUid,
                      @Nullable List<String> members) {
-        if (initialized) return; // đã khởi tạo (VD sau khi xoay màn hình) – giữ nguyên dữ liệu
+        if (initialized) return;
         initialized = true;
         this.conversationId = conversationId;
         this.conversationType = conversationType;
@@ -137,10 +126,6 @@ public class ChatViewModel extends ViewModel {
         }
     }
 
-    /**
-     * Chat nhóm: lắng nghe tên nhóm + danh sách thành viên. Danh sách members luôn được cập nhật
-     * để khi gửi tin, unreadCount tăng đúng cho những người đang ở trong nhóm.
-     */
     private void listenGroup() {
         groupRegistration = groupRepo.listenGroup(conversationId, new GroupRepo.GroupListener() {
             @Override
@@ -161,12 +146,11 @@ public class ChatViewModel extends ViewModel {
         });
     }
 
-    /** Tải tên / avatar các thành viên chưa có trong bộ nhớ đệm. */
     private void loadMissingMembers(@NonNull List<String> uids) {
         boolean changed = false;
         for (String uid : uids) {
             if (memberCache.containsKey(uid)) continue;
-            memberCache.put(uid, null); // đánh dấu đang tải
+            memberCache.put(uid, null);
             changed = true;
             userRepo.getUserByUid(uid, new UserRepo.UserCallback() {
                 @Override
@@ -194,7 +178,6 @@ public class ChatViewModel extends ViewModel {
         memberUsers.setValue(map);
     }
 
-    /** Gọi mỗi khi người dùng gõ chữ vào ô nhập. */
     public void onUserTyping() {
         if (SampleData.ENABLED || conversationId == null) return;
         long now = System.currentTimeMillis();
@@ -207,7 +190,6 @@ public class ChatViewModel extends ViewModel {
         handler.postDelayed(stopTypingRunnable, TYPING_IDLE_MS);
     }
 
-    /** Ngừng báo "đang nhập" (gửi tin, xoá hết chữ, rời màn hình). */
     public void stopTyping() {
         handler.removeCallbacks(stopTypingRunnable);
         if (typingSent && conversationId != null && myUid != null) {
@@ -216,7 +198,6 @@ public class ChatViewModel extends ViewModel {
         typingSent = false;
     }
 
-    /** Gửi tin nhắn chữ. */
     public void sendText(@NonNull String text) {
         Message m = new Message();
         m.setType(Constants.MSG_TYPE_TEXT);
@@ -224,11 +205,6 @@ public class ChatViewModel extends ViewModel {
         sendMessage(m, text);
     }
 
-    /**
-     * Gửi một tin bất kỳ (Người 3 dùng hàm này cho tin ảnh / video / file / cuộc gọi):
-     *   Message m = new Message(); m.setType(Constants.MSG_TYPE_IMAGE); m.getAttachments().add(att);
-     *   viewModel.sendMessage(m, ChatRepo.previewFor(context, m));
-     */
     public void sendMessage(@NonNull Message message, @NonNull String preview) {
         message.setSenderId(myUid);
         stopTyping();
@@ -282,7 +258,6 @@ public class ChatViewModel extends ViewModel {
         });
     }
 
-    /** Gửi sticker có sẵn trong app (chỉ lưu stickerId, không upload ảnh). */
     public void sendSticker(@NonNull String stickerId, @NonNull String preview) {
         Message m = new Message();
         m.setType(Constants.MSG_TYPE_STICKER);
@@ -291,10 +266,6 @@ public class ChatViewModel extends ViewModel {
         sendMessage(m, preview);
     }
 
-    /**
-     * Thu hồi tin của mình. Nếu là tin cuối cùng thì dòng tóm tắt ở danh sách chat
-     * cũng đổi thành recalledText.
-     */
     public void recallMessage(@NonNull Message message, @NonNull String recalledText) {
         if (message.getMessageId() == null || !myUid.equals(message.getSenderId())) return;
         List<Message> current = messages.getValue();
@@ -321,7 +292,6 @@ public class ChatViewModel extends ViewModel {
                 });
     }
 
-    /** Ghim / bỏ ghim một tin trong cuộc trò chuyện. */
     public void setPinned(@NonNull Message message, boolean pinned) {
         if (message.getMessageId() == null) return;
         if (SampleData.ENABLED) {
@@ -342,12 +312,6 @@ public class ChatViewModel extends ViewModel {
                 });
     }
 
-    /**
-     * Đặt / gỡ biệt danh cho một người trong cuộc trò chuyện (ai trong cuộc chat cũng thấy).
-     *
-     * @param realName tên thật của người đó (ghi vào tin hệ thống)
-     * @param nickname rỗng = gỡ biệt danh
-     */
     public void setNickname(@NonNull String uid, @NonNull String realName, @NonNull String nickname) {
         if (SampleData.ENABLED || conversationId == null) return;
         groupRepo.setNickname(conversationId, conversationType, members, myUid, myName,

@@ -92,7 +92,6 @@ public class ProfileFragment extends Fragment {
 
         FirebaseUser currentUser = authRepo.getCurrentUser();
         if (currentUser != null) {
-            // Đảm bảo dữ liệu user đã được migrate nếu đăng nhập lại
             userRepo.getOrMigrateUserForAuth(currentUser.getUid(), currentUser.getPhoneNumber(),
                     new UserRepo.UserCallback() {
                         @Override
@@ -404,7 +403,6 @@ public class ProfileFragment extends Fragment {
         }
     }
 
-    /** Chọn ngôn ngữ ngay trong app (giống nút ngôn ngữ ở màn hình đăng nhập). */
     private void showLanguagePicker() {
         if (getContext() == null) return;
         String[] languages = {getString(R.string.lang_system), "Tiếng Việt", "English"};
@@ -447,10 +445,8 @@ public class ProfileFragment extends Fragment {
             userRepo.updateOnlineStatus(uid, false);
         }
 
-        // Đăng xuất ZEGOCLOUD
         ZegoCallManager.logout();
 
-        // Đăng xuất Firebase
         authRepo.signOut();
 
         if (getActivity() != null) {

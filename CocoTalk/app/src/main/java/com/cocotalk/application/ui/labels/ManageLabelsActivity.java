@@ -32,12 +32,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Quản lý thẻ phân loại (riêng của mình):
- *  - Xem danh sách thẻ + số cuộc trò chuyện đang gắn
- *  - Tạo thẻ mới, đổi tên / đổi màu, xóa thẻ
- * Gắn thẻ cho cuộc trò chuyện: nhấn giữ cuộc trò chuyện ở tab Tin nhắn → "Gắn thẻ phân loại".
- */
 public class ManageLabelsActivity extends AppCompatActivity {
 
     private ActivityManageLabelsBinding binding;
@@ -101,7 +95,6 @@ public class ManageLabelsActivity extends AppCompatActivity {
         });
     }
 
-    /** Hộp thoại tạo thẻ (label == null) hoặc sửa thẻ: nhập tên + chọn màu. */
     private void showEditDialog(@Nullable ConversationLabel label) {
         DialogEditLabelBinding d = DialogEditLabelBinding.inflate(LayoutInflater.from(this));
         d.etName.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Constants.LABEL_NAME_MAX_LENGTH)});
@@ -110,7 +103,6 @@ public class ManageLabelsActivity extends AppCompatActivity {
             d.etName.setSelection(d.etName.length());
         }
 
-        // Màu mặc định: màu hiện tại của thẻ, hoặc màu kế tiếp chưa dùng khi tạo mới
         final String[] selected = {label != null && label.getColor() != null
                 ? label.getColor() : nextUnusedColor()};
         List<ImageView> swatches = new ArrayList<>();
@@ -194,7 +186,6 @@ public class ManageLabelsActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Không cho 2 thẻ trùng tên (không phân biệt hoa thường). */
     private boolean isDuplicateName(@NonNull String name, @Nullable ConversationLabel editing) {
         String key = name.toLowerCase(Locale.ROOT);
         for (ConversationLabel l : labels) {

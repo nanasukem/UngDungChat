@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tin sticker: hình to, không có bong bóng. Dùng chung cho tin gửi (bên phải) và nhận (bên trái) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -78,7 +77,6 @@
                 android:scaleType="fitCenter"
                 tools:src="@drawable/sticker_happy" />
 
-            <!-- Tin đã thu hồi / sticker không có trong bản app này -->
             <TextView
                 android:id="@+id/tvFallback"
                 android:layout_width="wrap_content"
@@ -103,7 +101,6 @@
 
     </LinearLayout>
 
-    <!-- Avatar nhỏ của những người đã xem tới tin này (kiểu Messenger, MessageAdapter.bindSeenHeads) -->
     <LinearLayout
         android:id="@+id/seenHeads"
         android:layout_width="wrap_content"

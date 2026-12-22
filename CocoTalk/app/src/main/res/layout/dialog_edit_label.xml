@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hộp thoại tạo / sửa thẻ: tên thẻ + chọn màu (các ô màu thêm bằng code vào colorContainer) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -30,7 +29,6 @@
         android:textAppearance="?attr/textAppearanceTitleSmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <!-- 8 màu chia 2 hàng x 4 ô -->
     <GridLayout
         android:id="@+id/colorContainer"
         android:layout_width="wrap_content"

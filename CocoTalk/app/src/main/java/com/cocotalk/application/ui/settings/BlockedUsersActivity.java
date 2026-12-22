@@ -19,9 +19,6 @@ import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.List;
 
-/**
- * Màn hình Danh sách người dùng đã chặn (Người 1 – Tuần 5).
- */
 public class BlockedUsersActivity extends AppCompatActivity {
 
     private ActivityBlockedUsersBinding binding;

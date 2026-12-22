@@ -85,7 +85,6 @@
     <string name="profile_btn_logout">Log out</string>
     <string name="cd_back">Back</string>
 
-    <!-- Chat -->
     <string name="chat_input_hint">Type a message…</string>
     <string name="chat_empty">No messages yet.\nSay hi!</string>
     <string name="cd_send">Send</string>
@@ -119,7 +118,6 @@
     <string name="status_last_seen">Active %1$s</string>
     <string name="unknown_user">CocoTalk user</string>
 
-    <!-- Profile & Contacts -->
     <string name="btn_cancel">Cancel</string>
     <string name="contacts_action_unfriend">Unfriend</string>
     <string name="contacts_unfriend_confirm_title">Unfriend</string>
@@ -147,7 +145,6 @@
     <string name="profile_action_avatar">Change photo</string>
     <string name="profile_status_label">Status</string>
 
-    <!-- Password Auth Flow -->
     <string name="auth_hint_password">Password</string>
     <string name="auth_hint_new_password">New password (min 6 characters)</string>
     <string name="auth_hint_confirm_password">Confirm password</string>
@@ -174,7 +171,6 @@
     <string name="msg_password_created">Password created successfully</string>
     <string name="msg_password_reset_success">Password updated successfully</string>
 
-    <!-- Chat nhóm -->
     <string name="group_create_title">New group</string>
     <string name="group_add_title">Add members</string>
     <string name="group_name_hint">Group name</string>
@@ -210,7 +206,6 @@
     <string name="action_save">Save</string>
     <string name="action_remove">Remove</string>
     <string name="action_leave">Leave</string>
-    <!-- Thu hồi, ghim, sticker, thông báo -->
     <string name="preview_sticker">[Sticker]</string>
     <string name="cd_sticker">Sticker</string>
     <string name="cd_sticker_panel">Stickers</string>
@@ -228,7 +223,6 @@
     <string name="action_unpin_conversation">Unpin conversation</string>
     <string name="notification_channel_messages">Messages</string>
     <string name="notification_channel_messages_desc">Notifications for new messages</string>
-    <!-- Thẻ phân loại & bộ lọc cuộc trò chuyện -->
     <string name="action_filter">Filter</string>
     <string name="filter_by_status">By status</string>
     <string name="filter_all">All</string>
@@ -257,7 +251,6 @@
         <item quantity="one">%1$d conversation</item>
         <item quantity="other">%1$d conversations</item>
     </plurals>
-    <!-- Đa phương tiện, cuộc gọi, tải file (chuyển từ chuỗi viết cứng) -->
     <string name="cd_image">Photo</string>
     <string name="cd_video">Video</string>
     <string name="cd_fullscreen_image">Full-screen photo</string>
@@ -284,6 +277,29 @@
     <string name="attach_option_image">Photo</string>
     <string name="attach_option_video">Video</string>
     <string name="attach_option_file">File</string>
+    <string name="attach_option_voice">Voice message</string>
+    <string name="attach_option_location">Location</string>
+    <string name="voice_message_title">Voice message</string>
+    <string name="voice_play">Play</string>
+    <string name="voice_pause">Stop</string>
+    <string name="voice_play_failed">Cannot play this voice message</string>
+    <string name="voice_permission_denied">Microphone permission is needed to record voice messages</string>
+    <string name="voice_record_failed">Cannot start recording</string>
+    <string name="voice_recording_title">Recording…</string>
+    <string name="voice_recording_time">Recording %1$s (max 5 minutes)</string>
+    <string name="voice_send">Send</string>
+    <string name="voice_too_short">Recording is too short</string>
+    <string name="voice_sending">Sending voice message…</string>
+    <string name="location_title">Location</string>
+    <string name="location_open_map">Open map</string>
+    <string name="location_no_map_app">No map app found</string>
+    <string name="location_permission_denied">Location permission is needed to share your location</string>
+    <string name="location_failed">Cannot get your location. Try again outdoors or turn on GPS</string>
+    <string name="location_disabled">Location is turned off. Turn it on to share your location.</string>
+    <string name="location_open_settings">Open settings</string>
+    <string name="location_finding">Finding your location…</string>
+    <string name="location_send_title">Send your current location?</string>
+    <string name="location_send">Send</string>
     <string name="upload_in_progress">Uploading: %1$s</string>
     <string name="upload_done">Uploaded: %1$s</string>
     <string name="upload_failed">Upload failed: %1$s</string>
@@ -299,7 +315,6 @@
     <string name="file_action_open_downloads">Open downloaded files</string>
     <string name="file_no_app_to_open">No app can open this link</string>
     <string name="file_open_download_notification">Please open the download notification</string>
-    <!-- Ngôn ngữ + tin hệ thống của nhóm (dựng theo ngôn ngữ người xem) -->
     <string name="lang_system">System default</string>
     <string name="sys_group_created">%1$s created the group \"%2$s\"</string>
     <string name="sys_group_added">%1$s added %2$s to the group</string>
@@ -308,7 +323,6 @@
     <string name="sys_group_renamed">%1$s renamed the group to \"%2$s\"</string>
     <string name="sys_someone">A member</string>
     <string name="names_and">%1$s and %2$s</string>
-    <!-- Ảnh nhóm + biệt danh -->
     <string name="group_photo_title">Group photo</string>
     <string name="group_photo_add">Add group photo</string>
     <string name="group_photo_change">Change group photo</string>
@@ -330,7 +344,6 @@
     <string name="sys_nickname_cleared">%1$s removed the nickname for %2$s</string>
     <string name="sys_nickname_cleared_self">%1$s removed their nickname</string>
 
-    <!-- Tìm kiếm người dùng & Màn hình Cài đặt -->
     <string name="search_user_title">Search users</string>
     <string name="search_user_hint">Search by name or phone number…</string>
     <string name="search_user_prompt">Enter a name or phone number to find people on CocoTalk</string>
@@ -361,7 +374,6 @@
     <string name="msg_language_updated">Language updated</string>
     <string name="action_ok">OK</string>
 
-    <!-- Tên gợi nhớ, Chặn người dùng, Chế độ tối -->
     <string name="contacts_action_set_nickname">Set nickname</string>
     <string name="contacts_nickname_dialog_title">Friend nickname</string>
     <string name="contacts_nickname_dialog_msg">Only you can see this nickname in your contacts list.</string>
@@ -412,7 +424,6 @@
     <string name="chat_blocked_by_other">You cannot message or call this user because you have been blocked.</string>
     <string name="chat_user_deleted">This account has been deleted. You can no longer send messages or call.</string>
 
-    <!-- Khóa ứng dụng bằng mã PIN -->
     <string name="settings_app_lock">App lock (PIN)</string>
     <string name="settings_app_lock_desc">Protect CocoTalk with a 4-digit PIN code</string>
     <string name="pin_lock_title">App lock</string>
@@ -459,7 +470,6 @@
     <string name="notif_friend_request_title">New friend request</string>
     <string name="notif_friend_request_body">%1$s sent you a friend request</string>
 
-    <!-- Xóa / khôi phục & Ẩn cuộc trò chuyện bằng mã PIN -->
     <string name="action_delete_conversation">Delete conversation</string>
     <string name="delete_conversation_title">Delete conversation?</string>
     <string name="delete_conversation_confirm_msg">Delete all chat history with %1$s?</string>
@@ -481,7 +491,6 @@
     <string name="msg_conversation_hidden">Conversation hidden. Search by name or enter your PIN in Search to find it.</string>
     <string name="msg_conversation_unhidden">Conversation unhidden</string>
 
-    <!-- Banner chưa là bạn bè trong màn hình Chat -->
     <string name="chat_not_friends_banner">You and this user are not friends</string>
     <string name="chat_friend_request_sent_banner">Friend request sent. Waiting for response</string>
     <string name="chat_friend_request_received_banner">This user sent you a friend request</string>
@@ -494,4 +503,89 @@
     <string name="msg_cover_uploading">Uploading cover photo…</string>
     <string name="msg_cover_updated">Cover photo updated</string>
     <string name="msg_cover_removed">Cover photo removed</string>
+    <string name="chat_info_title">Info</string>
+    <string name="chat_info_edit_nickname">Edit nickname</string>
+    <string name="chat_info_view_profile">View profile</string>
+    <string name="chat_info_search">Search messages</string>
+    <string name="chat_info_mute">Mute</string>
+    <string name="chat_info_unmute">Unmute</string>
+    <string name="chat_info_media">Photos, files, links</string>
+    <string name="chat_info_media_all">See all</string>
+    <string name="chat_info_media_empty">No photos, files or links shared yet</string>
+    <string name="chat_info_media_summary">%1$d files · %2$d links</string>
+    <string name="chat_info_loading">Loading…</string>
+    <string name="chat_info_common_groups">Groups in common (%1$d)</string>
+    <string name="chat_info_common_groups_loading">Groups in common</string>
+    <string name="chat_info_common_groups_empty">You have no groups in common</string>
+    <string name="chat_info_add_to_group">Add %1$s to a group</string>
+    <string name="chat_info_create_group_with">Create a new group with %1$s</string>
+    <string name="chat_info_add_to_group_confirm">Add %1$s to \"%2$s\"?</string>
+    <string name="chat_info_added_to_group">Added %1$s to %2$s</string>
+    <string name="chat_info_notifications">Notifications</string>
+    <string name="chat_info_notif_on">On</string>
+    <string name="chat_info_notif_off_until">Muted until %1$s</string>
+    <string name="chat_info_notif_off_forever">Muted until you turn them back on</string>
+    <string name="mute_title">Mute notifications for this conversation</string>
+    <string name="mute_1h">For 1 hour</string>
+    <string name="mute_4h">For 4 hours</string>
+    <string name="mute_until_8am">Until 8:00 AM</string>
+    <string name="mute_forever">Until I turn it back on</string>
+    <string name="msg_muted">Notifications muted</string>
+    <string name="msg_unmuted">Notifications turned on</string>
+    <string name="chat_info_sort">Organize and label</string>
+    <string name="chat_info_sort_pinned">Pinned</string>
+    <string name="chat_info_labels_none">No labels yet</string>
+    <string name="chat_info_need_message">Send a first message before pinning this conversation</string>
+    <string name="chat_info_block">Manage blocking</string>
+    <string name="chat_info_block_on">You blocked this person</string>
+    <string name="chat_info_block_messages">Block messages and calls</string>
+    <string name="chat_info_delete">Delete conversation</string>
+    <string name="shared_tab_media">Photos/Videos</string>
+    <string name="shared_tab_files">Files</string>
+    <string name="shared_tab_links">Links</string>
+    <string name="shared_empty_media">No photos or videos yet</string>
+    <string name="shared_empty_files">No files yet</string>
+    <string name="shared_empty_links">No links yet</string>
+    <string name="shared_link_open_failed">No app can open this link</string>
+    <string name="cd_chat_info">Conversation info</string>
+    <string name="chat_search_hint">Search in conversation</string>
+    <string name="chat_search_count">%1$d/%2$d</string>
+    <string name="chat_search_no_result">No results</string>
+    <string name="cd_search_prev">Older result</string>
+    <string name="cd_search_next">Newer result</string>
+    <string name="cd_search_close">Close search</string>
+    <string name="profile_send_message">Message</string>
+    <string name="profile_section_info">Personal info</string>
+    <string name="profile_relation_label">Relationship</string>
+    <string name="profile_relation_friends">Friends</string>
+    <string name="profile_relation_none">Not friends</string>
+    <string name="profile_relation_sent">Friend request sent</string>
+    <string name="profile_relation_received">Sent you a friend request</string>
+    <string name="profile_friend_add">Add friend</string>
+    <string name="profile_friends">Friends</string>
+    <string name="profile_unfriend_confirm">Unfriend %1$s?</string>
+    <string name="profile_unfriend">Unfriend</string>
+    <string name="profile_unfriended">Unfriended</string>
+    <string name="profile_no_bio">No introduction yet</string>
+    <string name="profile_user_unavailable">This account is no longer available</string>
+    <string name="group_manage">Manage group</string>
+    <string name="group_members_row">Members (%1$d)</string>
+    <string name="group_pinned_board">Group board</string>
+    <string name="group_pinned_count">%1$d pinned messages</string>
+    <string name="group_pinned_empty">No pinned messages yet</string>
+    <string name="group_nicknames">Edit nicknames</string>
+    <string name="pinned_limit_choose">Up to %1$d messages can be pinned. Pick one to unpin</string>
+    <string name="pinned_replaced">Pinned message replaced</string>
+    <string name="pinned_sender_you">You</string>
+    <string name="cd_pinned_expand">Show all pinned messages</string>
+    <string name="pinned_conv_limit_choose">You can pin up to %1$d conversations. Pick one to unpin</string>
+    <string name="pinned_conv_replaced">Pinned conversation replaced</string>
+    <string name="cd_conversation_more">Conversation options</string>
+    <string name="menu_pin_conversation">Pin conversation</string>
+    <string name="menu_unpin_conversation">Unpin conversation</string>
+    <string name="menu_label">Label</string>
+    <string name="menu_mark_unread">Mark as unread</string>
+    <string name="menu_mark_read">Mark as read</string>
+    <string name="menu_add_to_group">Add to group</string>
+    <string name="menu_delete_conversation">Delete conversation</string>
 </resources>

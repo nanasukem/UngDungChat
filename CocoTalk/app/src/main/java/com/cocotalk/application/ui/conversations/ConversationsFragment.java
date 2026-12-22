@@ -53,6 +53,8 @@ import com.cocotalk.application.ui.settings.PinLockActivity;
 import com.cocotalk.application.utils.ChatVisibilityHelper;
 import com.cocotalk.application.utils.Constants;
 import com.cocotalk.application.utils.SampleData;
+import com.cocotalk.application.utils.MuteHelper;
+import com.cocotalk.application.ui.chat.ConversationInfoUi;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.color.MaterialColors;
@@ -63,7 +65,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Tab "Tin nhắn": danh sách cuộc trò chuyện realtime từ Firestore. */
 public class ConversationsFragment extends Fragment {
     private static final String TAG = "ConversationsFragment";
 
@@ -124,13 +125,12 @@ public class ConversationsFragment extends Fragment {
         binding.rvConversations.setAdapter(adapter);
         refreshVisibilityState();
 
-        // Nhấn giữ một cuộc trò chuyện → ghim / bỏ ghim, gắn thẻ phân loại, chặn / bỏ chặn (chat 1-1)
-        adapter.setOnConversationLongClickListener((conversation, pinned) -> {
+        adapter.setOnConversationMoreListener((conversation, pinned, anchor) -> {
             if (myUid == null || SampleData.ENABLED) return;
             boolean isGroup = Constants.CONVERSATION_TYPE_GROUP.equals(conversation.getType());
             String otherUid = isGroup ? null : ConversationsViewModel.otherMember(conversation, myUid);
             if (otherUid == null) {
-                showConversationOptionsDialog(conversation, pinned, null, false);
+                showConversationMenu(conversation, pinned, null, false, anchor);
                 return;
             }
             new FriendRepo().getFriendRelation(myUid, otherUid, new FriendRepo.FriendRelationCallback() {
@@ -139,18 +139,17 @@ public class ConversationsFragment extends Fragment {
                     if (!isAdded()) return;
                     boolean blocked = relation != null
                             && Constants.FRIEND_STATUS_BLOCKED.equals(relation.getStatus());
-                    showConversationOptionsDialog(conversation, pinned, otherUid, blocked);
+                    showConversationMenu(conversation, pinned, otherUid, blocked, anchor);
                 }
 
                 @Override
                 public void onError(String message) {
                     if (!isAdded()) return;
-                    showConversationOptionsDialog(conversation, pinned, otherUid, false);
+                    showConversationMenu(conversation, pinned, otherUid, false, anchor);
                 }
             });
         });
 
-        // Nút trên thanh tiêu đề: "+" tạo nhóm; biểu tượng nhóm lọc danh sách nhóm đang có; bộ lọc
         binding.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_new_group) {
                 CreateGroupActivity.startCreate(requireContext());
@@ -170,8 +169,6 @@ public class ConversationsFragment extends Fragment {
             return false;
         });
 
-        // Tìm cuộc trò chuyện: lọc ngay khi gõ (theo tên bạn bè, tên nhóm, SĐT, tin nhắn cuối).
-        // Khi xoay màn hình, EditText tự khôi phục chữ đã gõ -> TextWatcher lọc lại.
         binding.searchBar.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
@@ -204,7 +201,6 @@ public class ConversationsFragment extends Fragment {
         });
 
         viewModel = new ViewModelProvider(this).get(ConversationsViewModel.class);
-        // Khôi phục bộ lọc đã chọn (VD sau khi xoay màn hình)
         applyFilters();
         viewModel.getConversations().observe(getViewLifecycleOwner(), list -> {
             adapter.submitList(list);
@@ -216,7 +212,6 @@ public class ConversationsFragment extends Fragment {
         });
         viewModel.getLabels().observe(getViewLifecycleOwner(), labels -> {
             adapter.setLabels(labels);
-            // Thẻ đang lọc có thể vừa bị xóa / đổi tên → cập nhật tóm tắt bộ lọc
             applyFilters();
         });
         viewModel.getFriendUids().observe(getViewLifecycleOwner(), uids -> {
@@ -224,77 +219,151 @@ public class ConversationsFragment extends Fragment {
             updateEmptyState();
         });
         viewModel.getError().observe(getViewLifecycleOwner(), message -> {
-            // Nếu thấy lỗi "requires an index" trong Logcat: bấm vào link trong lỗi để tạo index
             if (message != null) Log.e(TAG, "Lỗi tải danh sách chat: " + message);
         });
         ChatVisibilityHelper.getVisibilityVersion().observe(getViewLifecycleOwner(), v -> refreshVisibilityState());
         viewModel.start(myUid);
     }
 
-    private static final int OPT_PIN = 0;
-    private static final int OPT_LABEL = 1;
-    private static final int OPT_HIDE = 2;
-    private static final int OPT_BLOCK = 3;
-    private static final int OPT_DELETE = 4;
+    private void showConversationMenu(@NonNull Conversation conversation,
+                                      boolean pinned,
+                                      @Nullable String otherUid,
+                                      boolean isBlocked,
+                                      @NonNull View anchor) {
+        if (getContext() == null || myUid == null || getActivity() == null) return;
+        boolean isGroup = Constants.CONVERSATION_TYPE_GROUP.equals(conversation.getType());
+        Integer unread = conversation.getUnreadCount() != null ? conversation.getUnreadCount().get(myUid) : null;
+        boolean hasUnread = unread != null && unread > 0;
+        boolean muted = MuteHelper.isMuted(requireContext(), conversation.getId());
 
-    private void showConversationOptionsDialog(@NonNull Conversation conversation,
-                                               boolean pinned,
-                                               @Nullable String otherUid,
-                                               boolean isBlocked) {
-        if (getContext() == null || myUid == null) return;
-        boolean isHidden = ChatVisibilityHelper.isHidden(requireContext(), myUid, conversation.getId());
-
-        List<String> optionList = new ArrayList<>();
-        List<Integer> actionIds = new ArrayList<>();
-
-        optionList.add(getString(pinned ? R.string.action_unpin_conversation : R.string.action_pin_conversation));
-        actionIds.add(OPT_PIN);
-
-        optionList.add(getString(R.string.action_label_conversation));
-        actionIds.add(OPT_LABEL);
-
-        optionList.add(getString(isHidden ? R.string.action_unhide_conversation : R.string.action_hide_conversation));
-        actionIds.add(OPT_HIDE);
-
-        if (otherUid != null) {
-            optionList.add(getString(isBlocked
-                    ? R.string.conversations_action_unblock
-                    : R.string.contacts_action_block));
-            actionIds.add(OPT_BLOCK);
+        ConversationMenu menu = new ConversationMenu(requireContext());
+        menu.item(getString(pinned ? R.string.menu_unpin_conversation : R.string.menu_pin_conversation), false, false, () -> {
+            if (pinned) {
+                new ChatRepo().setConversationPinned(conversation.getId(), myUid, false,
+                        ConversationInfoUi.toastOnError(requireContext()));
+            } else {
+                ConversationInfoUi.pinConversation(requireActivity(), myUid, conversation.getId());
+            }
+        });
+        menu.divider();
+        menu.item(getString(R.string.menu_label), false, true, () -> showLabelSubmenu(conversation, anchor));
+        menu.item(getString(hasUnread ? R.string.menu_mark_read : R.string.menu_mark_unread), false, false, () -> {
+            if (hasUnread) new ChatRepo().markAsRead(conversation.getId(), myUid);
+            else new ChatRepo().markAsUnread(conversation.getId(), myUid);
+        });
+        menu.divider();
+        if (isGroup) {
+            menu.item(getString(R.string.group_add_member), false, false, () ->
+                    CreateGroupActivity.startAddMembers(requireContext(), conversation.getId(), conversation.getMembers()));
+        } else if (otherUid != null) {
+            menu.item(getString(R.string.menu_add_to_group), false, false, () ->
+                    ConversationInfoUi.showAddToGroup(requireActivity(), myUid, otherUid,
+                            adapter.getDisplayTitle(conversation, requireContext())));
         }
+        if (muted) {
+            menu.item(getString(R.string.chat_info_unmute), false, false, () -> {
+                MuteHelper.unmute(requireContext(), conversation.getId());
+                Toast.makeText(requireContext(), R.string.msg_unmuted, Toast.LENGTH_SHORT).show();
+            });
+        } else {
+            menu.item(getString(R.string.chat_info_mute), false, true, () -> showMuteSubmenu(conversation, anchor));
+        }
+        if (otherUid != null) {
+            menu.item(getString(isBlocked ? R.string.conversations_action_unblock : R.string.contacts_action_block),
+                    false, false, () -> handleBlockOrUnblock(otherUid, isBlocked));
+        }
+        menu.divider();
+        menu.item(getString(R.string.menu_delete_conversation), true, false, () -> confirmDeleteConversation(conversation));
+        menu.show(anchor);
+    }
 
-        optionList.add(getString(R.string.action_delete_conversation));
-        actionIds.add(OPT_DELETE);
+    private void showLabelSubmenu(@NonNull Conversation conversation, @NonNull View anchor) {
+        if (getContext() == null || myUid == null || viewModel == null) return;
+        List<ConversationLabel> labels = viewModel.getLabels().getValue();
+        ConversationMenu sub = new ConversationMenu(requireContext());
+        if (labels != null) {
+            for (ConversationLabel l : labels) {
+                SpannableString text = new SpannableString("\u25CF  " + (l.getName() != null ? l.getName() : ""));
+                text.setSpan(new ForegroundColorSpan(ConversationAdapter.parseColor(l.getColor())),
+                        0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                boolean has = l.contains(conversation.getId());
+                sub.checkItem(text, has, () -> {
+                    Set<String> selected = new HashSet<>();
+                    for (ConversationLabel x : labels) {
+                        if (x.getId() == null) continue;
+                        boolean on = x == l ? !has : x.contains(conversation.getId());
+                        if (on) selected.add(x.getId());
+                    }
+                    new LabelRepo().setConversationLabels(myUid, conversation.getId(), labels, selected,
+                            new LabelRepo.CompleteCallback() {
+                                @Override
+                                public void onSuccess() { }
 
-        String[] items = optionList.toArray(new String[0]);
-
-        new AlertDialog.Builder(requireContext())
-                .setItems(items, (dialog, which) -> {
-                    int action = actionIds.get(which);
-                    if (action == OPT_PIN) {
-                        new ChatRepo().setConversationPinned(
-                                conversation.getId(), myUid, !pinned, new ChatRepo.CompleteCallback() {
-                                    @Override
-                                    public void onSuccess() { }
-
-                                    @Override
-                                    public void onError(String message) {
-                                        if (getContext() != null) {
-                                            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
-                                        }
+                                @Override
+                                public void onError(String message) {
+                                    if (getContext() != null && message != null) {
+                                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                                     }
-                                });
-                    } else if (action == OPT_LABEL) {
-                        showLabelPicker(conversation);
-                    } else if (action == OPT_HIDE) {
-                        handleHideOrUnhide(conversation, isHidden);
-                    } else if (action == OPT_BLOCK && otherUid != null) {
-                        if (isBlocked) {
-                            new FriendRepo().unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
+                                }
+                            });
+                });
+            }
+            if (!labels.isEmpty()) sub.divider();
+        }
+        sub.item(getString(R.string.manage_labels), false, false, () -> ManageLabelsActivity.start(requireContext()));
+        sub.show(anchor);
+    }
+
+    private void showMuteSubmenu(@NonNull Conversation conversation, @NonNull View anchor) {
+        if (getContext() == null) return;
+        int[] labels = {R.string.mute_1h, R.string.mute_4h, R.string.mute_until_8am, R.string.mute_forever};
+        ConversationMenu sub = new ConversationMenu(requireContext());
+        for (int i = 0; i < labels.length; i++) {
+            final int option = i;
+            sub.item(getString(labels[i]), false, false, () -> {
+                MuteHelper.mute(requireContext(), conversation.getId(), option);
+                Toast.makeText(requireContext(), R.string.msg_muted, Toast.LENGTH_SHORT).show();
+            });
+        }
+        sub.show(anchor);
+    }
+
+    private void handleBlockOrUnblock(@NonNull String otherUid, boolean isBlocked) {
+        if (getContext() == null || myUid == null) return;
+        if (isBlocked) {
+            new FriendRepo().unblockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
+                @Override
+                public void onSuccess() {
+                    if (getContext() != null) {
+                        Toast.makeText(getContext(), R.string.msg_user_unblocked, Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (getContext() != null && message != null) {
+                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        } else {
+            String displayName = getString(R.string.unknown_user);
+            if (viewModel != null && viewModel.getUsers().getValue() != null) {
+                User u = viewModel.getUsers().getValue().get(otherUid);
+                if (u != null && u.getDisplayName() != null && !u.getDisplayName().trim().isEmpty()) {
+                    displayName = u.getDisplayName().trim();
+                }
+            }
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.contacts_block_confirm_title)
+                    .setMessage(getString(R.string.contacts_block_confirm_msg, displayName))
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .setPositiveButton(R.string.contacts_action_block, (d, w) ->
+                            new FriendRepo().blockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
                                 @Override
                                 public void onSuccess() {
                                     if (getContext() != null) {
-                                        Toast.makeText(getContext(), R.string.msg_user_unblocked, Toast.LENGTH_SHORT).show();
+                                        Toast.makeText(getContext(), R.string.msg_user_blocked, Toast.LENGTH_SHORT).show();
                                     }
                                 }
 
@@ -304,42 +373,9 @@ public class ConversationsFragment extends Fragment {
                                         Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
                                     }
                                 }
-                            });
-                        } else {
-                            String displayName = getString(R.string.unknown_user);
-                            if (viewModel != null && viewModel.getUsers().getValue() != null) {
-                                User u = viewModel.getUsers().getValue().get(otherUid);
-                                if (u != null && u.getDisplayName() != null && !u.getDisplayName().trim().isEmpty()) {
-                                    displayName = u.getDisplayName().trim();
-                                }
-                            }
-                            new MaterialAlertDialogBuilder(requireContext())
-                                    .setTitle(R.string.contacts_block_confirm_title)
-                                    .setMessage(getString(R.string.contacts_block_confirm_msg, displayName))
-                                    .setNegativeButton(R.string.btn_cancel, null)
-                                    .setPositiveButton(R.string.contacts_action_block, (d, w) ->
-                                            new FriendRepo().blockUser(myUid, otherUid, new FriendRepo.CompleteCallback() {
-                                                @Override
-                                                public void onSuccess() {
-                                                    if (getContext() != null) {
-                                                        Toast.makeText(getContext(), R.string.msg_user_blocked, Toast.LENGTH_SHORT).show();
-                                                    }
-                                                }
-
-                                                @Override
-                                                public void onError(String message) {
-                                                    if (getContext() != null && message != null) {
-                                                        Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
-                                                    }
-                                                }
-                                            }))
-                                    .show();
-                        }
-                    } else if (action == OPT_DELETE) {
-                        confirmDeleteConversation(conversation);
-                    }
-                })
-                .show();
+                            }))
+                    .show();
+        }
     }
 
     private void refreshVisibilityState() {
@@ -410,7 +446,6 @@ public class ConversationsFragment extends Fragment {
         hiddenPinLauncher.launch(PinLockActivity.createHiddenVerifyIntent(requireContext(), myUid));
     }
 
-    /** Chưa có cuộc trò chuyện nào -> tvPlaceholder; có nhưng tìm / lọc không khớp -> tvNoResult. */
     private void updateEmptyState() {
         if (binding == null || adapter == null) return;
         boolean noData = adapter.getTotalCount() == 0;
@@ -422,9 +457,6 @@ public class ConversationsFragment extends Fragment {
                 ? R.string.filter_no_result : R.string.search_no_result);
     }
 
-    // ===================== Bộ lọc =====================
-
-    /** Đẩy bộ lọc trong ViewModel xuống adapter, cập nhật thanh "Đang lọc" và màu nút lọc. */
     private void applyFilters() {
         if (binding == null || adapter == null || viewModel == null) return;
         adapter.setFilters(viewModel.isFilterUnreadOnly(), viewModel.getFilterLabelIds(),
@@ -463,14 +495,12 @@ public class ConversationsFragment extends Fragment {
         android.view.MenuItem filterItem = binding.toolbar.getMenu().findItem(R.id.action_filter);
         if (filterItem != null && filterItem.getIcon() != null) {
             Drawable icon = filterItem.getIcon().mutate();
-            // Đang lọc: tô màu chính; không lọc: trả về màu mặc định như các nút khác
             icon.setTintList(ColorStateList.valueOf(filterMenuActive ? primaryColor : defaultColor));
             filterItem.setIcon(icon);
         }
         updateEmptyState();
     }
 
-    /** Menu lọc nổi ngay dưới nút lọc; mọi thay đổi áp dụng ngay, không cần bấm "Xong". */
     private void showFilterPopup() {
         if (viewModel == null || binding == null) return;
         if (filterPopup != null && filterPopup.isShowing()) {
@@ -479,14 +509,12 @@ public class ConversationsFragment extends Fragment {
         }
         PopupConversationFilterBinding p = PopupConversationFilterBinding.inflate(getLayoutInflater());
 
-        // Theo trạng thái
         p.rgStatus.check(viewModel.isFilterUnreadOnly() ? R.id.rbUnread : R.id.rbAll);
         p.rgStatus.setOnCheckedChangeListener((group, checkedId) -> {
             viewModel.setFilterUnreadOnly(checkedId == R.id.rbUnread);
             applyFilters();
         });
 
-        // Theo thẻ phân loại: mỗi thẻ một ô tick, biểu tượng thẻ tô màu của thẻ
         List<ConversationLabel> labels = viewModel.getLabels().getValue();
         boolean hasLabels = labels != null && !labels.isEmpty();
         p.tvNoLabels.setVisibility(hasLabels ? View.GONE : View.VISIBLE);
@@ -532,7 +560,6 @@ public class ConversationsFragment extends Fragment {
             ManageLabelsActivity.start(requireContext());
         });
 
-        // Danh sách thẻ dài: giới hạn chiều cao phần thẻ để menu vừa màn hình
         int maxScroll = (int) (getResources().getDisplayMetrics().heightPixels * 0.35f);
         p.scrollLabels.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
@@ -549,7 +576,6 @@ public class ConversationsFragment extends Fragment {
         filterPopup = popup;
     }
 
-    /** Hộp thoại chọn thẻ cho một cuộc trò chuyện (tick nhiều thẻ). */
     private void showLabelPicker(@NonNull Conversation conversation) {
         if (viewModel == null || myUid == null) return;
         List<ConversationLabel> labels = viewModel.getLabels().getValue();
@@ -563,7 +589,6 @@ public class ConversationsFragment extends Fragment {
                     .show();
             return;
         }
-        // Tên thẻ kèm chấm màu "● HỌC" để dễ nhận ra
         CharSequence[] names = new CharSequence[labels.size()];
         boolean[] checked = new boolean[labels.size()];
         for (int i = 0; i < labels.size(); i++) {

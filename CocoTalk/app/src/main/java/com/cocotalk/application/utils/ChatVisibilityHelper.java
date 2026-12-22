@@ -15,11 +15,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Quản lý trạng thái hiển thị cuộc trò chuyện cục bộ theo từng tài khoản (không sửa cấu trúc Firestore chung):
- * 1. Xóa cuộc trò chuyện & Khôi phục khi lỡ tay xóa.
- * 2. Ẩn cuộc trò chuyện & Mã PIN 4 chữ số riêng cho đoạn chat đã ẩn.
- */
 public final class ChatVisibilityHelper {
 
     private static final String PREF_DELETED_PREFIX = "deleted_convs_";
@@ -55,8 +50,6 @@ public final class ChatVisibilityHelper {
         return context.getApplicationContext()
                 .getSharedPreferences(Constants.PREF_NAME, Context.MODE_PRIVATE);
     }
-
-    // ===================== XÓA & KHÔI PHỤC CUỘC TRÒ CHUYỆN =====================
 
     public static void deleteConversation(@NonNull Context context,
                                           @NonNull String uid,
@@ -114,8 +107,6 @@ public final class ChatVisibilityHelper {
         }
         prefs(context).edit().putStringSet(PREF_DELETED_PREFIX + uid, out).apply();
     }
-
-    // ===================== ẨN CUỘC TRÒ CHUYỆN & MÃ PIN ẨN =====================
 
     public static boolean hasHiddenPin(@Nullable Context context, @Nullable String uid) {
         if (context == null || uid == null || uid.isEmpty()) return false;

@@ -23,22 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Các thao tác Firestore của chat nhóm: tạo nhóm, thêm / xóa thành viên, rời nhóm.
- *
- * Cấu trúc document conversations/{id} của nhóm (dùng chung collection với chat 1-1):
- *   type        = "group"
- *   groupName   = tên nhóm
- *   groupAvatar = link ảnh nhóm trên Cloudinary ("" = chưa có ảnh)
- *   members     = [uid...]            – danh sách thành viên hiện tại
- *   admins      = [uid...]            – trưởng nhóm (người tạo); chỉ trưởng nhóm được xóa thành viên
- *   createdBy, createdAt
- *   nicknames   = {uid: biệt danh}   – biệt danh theo cuộc trò chuyện (chat 1-1 cũng dùng)
- *   lastMessage / lastSenderId / lastMessageTime / unreadCount – giống chat 1-1
- *
- * Mỗi thay đổi trong nhóm ghi thêm một tin type = "system" (VD "An đã thêm Bình vào nhóm")
- * để mọi người cùng thấy trong màn hình Chat.
- */
 public class GroupRepo {
     private final FirebaseFirestore db;
 
@@ -48,7 +32,6 @@ public class GroupRepo {
     }
 
     public interface GroupListener {
-        /** @param group null nếu nhóm không còn tồn tại */
         void onGroup(@Nullable Conversation group);
         void onError(String message);
     }
@@ -61,15 +44,6 @@ public class GroupRepo {
         return db.collection(Constants.KEY_COLLECTION_CONVERSATIONS).document(conversationId);
     }
 
-    // ===================== TẠO NHÓM =====================
-
-    /**
-     * Tạo nhóm mới gồm mình + các bạn đã chọn. Mình là trưởng nhóm.
-     *
-     * @param myName    tên của mình – dùng cho tin hệ thống "An đã tạo nhóm"
-     * @param friendIds uid các bạn được chọn (không cần chứa myUid)
-     * @param avatarUrl link ảnh nhóm đã upload lên Cloudinary; null = không đặt ảnh
-     */
     public void createGroup(@NonNull String myUid,
                             @NonNull String myName,
                             @NonNull String groupName,
@@ -113,14 +87,6 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    // ===================== THÊM THÀNH VIÊN =====================
-
-    /**
-     * Thêm các bạn vào nhóm (thành viên nào cũng thêm được).
-     *
-     * @param myName   tên của mình
-     * @param newNames tên của những người được thêm, theo cùng thứ tự với newIds
-     */
     public void addMembers(@NonNull String conversationId,
                            @NonNull String myName,
                            @NonNull List<String> newIds,
@@ -147,9 +113,6 @@ public class GroupRepo {
         commit(batch, callback);
     }
 
-    // ===================== XÓA THÀNH VIÊN =====================
-
-    /** Trưởng nhóm xóa một thành viên khỏi nhóm. Kiểm tra quyền trong transaction để tránh ghi sai. */
     public void removeMember(@NonNull String conversationId,
                              @NonNull String myUid,
                              @NonNull String myName,
@@ -182,12 +145,6 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    // ===================== RỜI NHÓM & GIẢI TÁN NHÓM =====================
-
-    /**
-     * Tự rời nhóm. Nếu mình là trưởng nhóm duy nhất thì chuyển quyền cho thành viên kế tiếp.
-     * Nếu mình là người cuối cùng thì tự động giải tán (xóa document nhóm).
-     */
     public void leaveGroup(@NonNull String conversationId,
                            @NonNull String myUid,
                            @NonNull String myName,
@@ -195,10 +152,6 @@ public class GroupRepo {
         leaveGroup(conversationId, myUid, myName, null, null, callback);
     }
 
-    /**
-     * Tự rời nhóm kèm tùy chọn truyền quyền trưởng nhóm cho một thành viên chỉ định.
-     * Nếu mình là người cuối cùng thì tự động giải tán (xóa document nhóm).
-     */
     public void leaveGroup(@NonNull String conversationId,
                            @NonNull String myUid,
                            @NonNull String myName,
@@ -225,7 +178,6 @@ public class GroupRepo {
                     admins.remove(myUid);
 
                     if (members.isEmpty()) {
-                        // Người cuối cùng rời nhóm → tự động giải tán nhóm
                         transaction.delete(convRef);
                         return null;
                     }
@@ -234,7 +186,7 @@ public class GroupRepo {
                             admins.add(newAdminUid);
                         }
                     } else if (admins.isEmpty()) {
-                        admins.add(members.get(0)); // dự phòng: chuyển quyền cho thành viên kế tiếp
+                        admins.add(members.get(0));
                     }
                     Map<String, Object> updates = new HashMap<>();
                     updates.put("members", members);
@@ -250,9 +202,6 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Trưởng nhóm giải tán nhóm: kiểm tra quyền trưởng nhóm trong transaction rồi xóa document nhóm.
-     */
     public void disbandGroup(@NonNull String conversationId,
                              @NonNull String myUid,
                              @NonNull ChatRepo.CompleteCallback callback) {
@@ -271,8 +220,6 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    // ===================== ĐỔI TÊN NHÓM =====================
-
     public void renameGroup(@NonNull String conversationId,
                             @NonNull String myName,
                             @NonNull String newName,
@@ -290,13 +237,6 @@ public class GroupRepo {
         commit(batch, callback);
     }
 
-    // ===================== ẢNH NHÓM =====================
-
-    /**
-     * Đổi ảnh nhóm (thành viên nào cũng đổi được, giống đổi tên nhóm).
-     *
-     * @param avatarUrl link ảnh mới đã upload lên Cloudinary; null hoặc rỗng = gỡ ảnh nhóm
-     */
     public void updateGroupAvatar(@NonNull String conversationId,
                                   @NonNull String myName,
                                   @Nullable String avatarUrl,
@@ -316,18 +256,6 @@ public class GroupRepo {
         commit(batch, callback);
     }
 
-    // ===================== BIỆT DANH =====================
-
-    /**
-     * Đặt / gỡ biệt danh cho một thành viên trong cuộc trò chuyện (dùng cho CẢ chat 1-1 và nhóm).
-     * Lưu vào conversations/{id}.nicknames.{uid} nên ai trong cuộc chat cũng thấy, kèm một tin hệ thống.
-     * Chat 1-1 chưa có tin nào thì document chưa tồn tại → dùng set(merge) để tạo luôn.
-     *
-     * @param conversationType Constants.CONVERSATION_TYPE_DIRECT hoặc _GROUP
-     * @param members          thành viên (bắt buộc với chat 1-1 để tạo document)
-     * @param targetName       tên thật của người được đặt biệt danh (cho tin hệ thống)
-     * @param nickname         biệt danh mới; null hoặc rỗng = gỡ biệt danh
-     */
     public void setNickname(@NonNull String conversationId,
                             @NonNull String conversationType,
                             @NonNull List<String> members,
@@ -361,7 +289,7 @@ public class GroupRepo {
         Map<String, Object> conv = new HashMap<>();
         conv.put("type", conversationType);
         if (Constants.CONVERSATION_TYPE_DIRECT.equals(conversationType)) {
-            conv.put("members", members); // chat 1-1 có thể chưa tồn tại
+            conv.put("members", members);
         }
         conv.put("nicknames", nicknames);
         putLastMessage(conv, text, event);
@@ -372,9 +300,6 @@ public class GroupRepo {
         commit(batch, callback);
     }
 
-    // ===================== LẮNG NGHE NHÓM =====================
-
-    /** Lắng nghe realtime thông tin nhóm (tên, thành viên, trưởng nhóm). */
     public ListenerRegistration listenGroup(@NonNull String conversationId, @NonNull GroupListener listener) {
         return conversationRef(conversationId).addSnapshotListener((doc, error) -> {
             if (error != null) {
@@ -389,12 +314,6 @@ public class GroupRepo {
         });
     }
 
-    // ===================== TIỆN ÍCH =====================
-
-    /**
-     * Dữ liệu thô của một sự kiện nhóm. Máy người xem dựng câu theo ngôn ngữ của họ
-     * (MessageText.systemText); chữ tiếng Việt trong "text" chỉ để bản app cũ còn hiện được.
-     */
     private static Map<String, Object> systemEvent(@NonNull String action,
                                                    @Nullable String actorName,
                                                    @Nullable List<String> targetNames,
@@ -407,7 +326,6 @@ public class GroupRepo {
         return e;
     }
 
-    /** Bản rút gọn của sự kiện để lưu vào conversation.lastSystem (dòng xem trước). */
     private static Map<String, Object> lastSystemOf(@NonNull Map<String, Object> event) {
         Map<String, Object> s = new HashMap<>();
         s.put("action", event.get("systemAction"));
@@ -418,12 +336,10 @@ public class GroupRepo {
         return s;
     }
 
-    /** Chữ dự phòng khi không có tên (chỉ dùng cho trường "text" của bản app cũ). */
     private static String orSomeone(@Nullable String name) {
         return name == null || name.trim().isEmpty() ? "Một thành viên" : name;
     }
 
-    /** Tin hệ thống: không có người gửi (senderId rỗng) nên hiện ở giữa màn hình Chat. */
     private static Map<String, Object> systemMessage(@NonNull String text, @NonNull Map<String, Object> event) {
         Map<String, Object> msg = new HashMap<>(event);
         msg.put("senderId", "");
@@ -456,7 +372,6 @@ public class GroupRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /** "An", "An và Bình", "An, Bình và Chi". */
     public static String joinNames(@NonNull List<String> names) {
         if (names.isEmpty()) return "";
         if (names.size() == 1) return names.get(0);

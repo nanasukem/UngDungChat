@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Một dòng bạn bè: avatar (chấm online), tên, trạng thái, nút nhắn tin, nút gọi -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -37,7 +36,6 @@
             android:contentDescription="@string/cd_avatar"
             android:visibility="gone" />
 
-        <!-- Chấm xanh đang hoạt động; ẩn (gone) khi offline -->
         <View
             android:id="@+id/viewOnline"
             android:layout_width="14dp"

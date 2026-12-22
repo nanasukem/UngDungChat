@@ -7,8 +7,8 @@ public class Call {
     private String callId;
     private String callerId;
     private List<String> calleeIds;
-    private String type;   // voice / video
-    private String status; // ringing / accepted / ended / missed
+    private String type;
+    private String status;
     private long createdAt;
 
     public Call() {

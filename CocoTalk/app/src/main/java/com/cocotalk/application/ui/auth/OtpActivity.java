@@ -155,7 +155,6 @@ public class OtpActivity extends AppCompatActivity {
             }
         });
 
-        // Xác thực OTP xong → chuyển sang màn hình đặt mật khẩu
         viewModel.getOtpVerifiedUser().observe(this, user -> {
             if (user == null) return;
             viewModel.clearOtpVerifiedUser();

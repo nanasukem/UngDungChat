@@ -21,7 +21,6 @@ public class CloudinaryManager {
     private static final String UPLOAD_PRESET =
             "CocoTalk_unsigned";
 
-    /** Quá thời gian này mà upload chưa bắt đầu (mất mạng: Cloudinary chỉ xếp hàng chờ mạng) → báo lỗi. */
     private static final long UPLOAD_TIMEOUT_MS = 30_000;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -63,7 +62,6 @@ public class CloudinaryManager {
             UploadListener listener
     ) {
 
-        // Mỗi lần upload chỉ báo kết quả đúng 1 lần (onReschedule rồi cancel có thể gọi thêm onError)
         AtomicBoolean finished = new AtomicBoolean(false);
         AtomicBoolean started = new AtomicBoolean(false);
 
@@ -123,8 +121,6 @@ public class CloudinaryManager {
                             String requestId,
                             ErrorInfo error
                     ) {
-                        // Mạng chập chờn → Cloudinary tự hẹn upload lại sau và KHÔNG gọi callback nữa,
-                        // làm vòng xoay chạy mãi. Hủy luôn và báo lỗi để người dùng thử lại.
                         try {
                             MediaManager.get().cancelRequest(requestId);
                         } catch (Exception ignored) {
@@ -139,7 +135,6 @@ public class CloudinaryManager {
                 })
                 .dispatch();
 
-        // Chỉ hết hạn khi upload CHƯA bắt đầu (mất mạng); đang upload video lớn thì cứ để chạy tiếp
         MAIN.postDelayed(() -> {
             if (started.get() || !finished.compareAndSet(false, true)) return;
             try {

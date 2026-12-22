@@ -19,7 +19,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <!-- Ảnh bìa gradient tím mượt bo góc dưới bấm để cập nhật ảnh bìa -->
             <FrameLayout
                 android:id="@+id/coverContainer"
                 android:layout_width="match_parent"
@@ -43,7 +42,6 @@
                     android:background="#40000000"
                     android:visibility="gone" />
 
-                <!-- Thanh tiêu đề trong suốt trên ảnh bìa -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="?attr/actionBarSize"
@@ -84,7 +82,6 @@
                         app:tint="@color/white" />
                 </LinearLayout>
 
-                <!-- Nút đổi ảnh bìa ở góc dưới phải -->
                 <ImageButton
                     android:id="@+id/btnChangeCover"
                     android:layout_width="36dp"
@@ -107,7 +104,6 @@
                     android:visibility="gone" />
             </FrameLayout>
 
-            <!-- Avatar lớn chồng lên cạnh dưới ảnh bìa -->
             <FrameLayout
                 android:id="@+id/avatarContainer"
                 android:layout_width="108dp"
@@ -180,7 +176,6 @@
                 android:textStyle="bold"
                 tools:text="Minh Đức" />
 
-            <!-- Dòng trạng thái / giới thiệu  -->
             <TextView
                 android:id="@+id/tvBio"
                 android:layout_width="wrap_content"
@@ -193,7 +188,6 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 tools:text="Chạm để cập nhật giới thiệu" />
 
-            <!-- Hiện trạng thái hoạt động + SĐT -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -231,7 +225,6 @@
             android:orientation="horizontal"
             android:paddingVertical="14dp">
 
-            <!-- Nút 1: Sửa hồ sơ -->
             <LinearLayout
                 android:id="@+id/actionEditProfile"
                 android:layout_width="0dp"
@@ -262,7 +255,6 @@
                     android:textColor="?attr/colorOnSurface" />
             </LinearLayout>
 
-            <!-- Nút 2: Đổi ảnh -->
             <LinearLayout
                 android:id="@+id/actionChangeAvatar"
                 android:layout_width="0dp"
@@ -293,7 +285,6 @@
                     android:textColor="?attr/colorOnSurface" />
             </LinearLayout>
 
-            <!-- Nút 3: Đăng xuất -->
             <LinearLayout
                 android:id="@+id/actionLogout"
                 android:layout_width="0dp"
@@ -325,7 +316,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- ===== Thông tin tài khoản ===== -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -342,7 +332,6 @@
             android:background="@drawable/bg_rounded_container"
             android:orientation="vertical">
 
-            <!-- Số điện thoại -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -382,7 +371,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="52dp" />
 
-            <!-- Trạng thái -->
             <LinearLayout
                 android:id="@+id/rowActiveStatus"
                 android:layout_width="match_parent"
@@ -435,7 +423,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="52dp" />
 
-            <!-- Ngôn ngữ -->
             <LinearLayout
                 android:id="@+id/rowLanguage"
                 android:layout_width="match_parent"
@@ -479,7 +466,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="52dp" />
 
-            <!-- Cài đặt -->
             <LinearLayout
                 android:id="@+id/rowSettings"
                 android:layout_width="match_parent"

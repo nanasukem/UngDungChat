@@ -25,7 +25,6 @@ public class FriendAdapter extends RecyclerView.Adapter<FriendAdapter.ViewHolder
 
     private final List<FriendRepo.FriendItem> friends = new ArrayList<>();
 
-    /** Bấm vào một người bạn: mở Chat (Người 2). Nút gọi để Người 3 nối với Zego. */
     public interface OnFriendClickListener {
         void onChatClick(User user, String displayName);
 

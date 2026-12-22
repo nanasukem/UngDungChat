@@ -23,10 +23,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * ViewModel cho màn hình Tạo nhóm / Thêm thành viên.
- * Tải danh sách bạn bè (đã chấp nhận), bỏ những người đã ở trong nhóm, rồi tạo nhóm hoặc thêm vào nhóm.
- */
 public class CreateGroupViewModel extends ViewModel {
 
     private final FriendRepo friendRepo = new FriendRepo();
@@ -36,13 +32,11 @@ public class CreateGroupViewModel extends ViewModel {
     private final MutableLiveData<List<FriendRepo.FriendItem>> friends = new MutableLiveData<>();
     private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
     private final MutableLiveData<String> error = new MutableLiveData<>();
-    /** Id nhóm vừa tạo (chế độ tạo) hoặc id nhóm đã thêm xong (chế độ thêm). */
     private final MutableLiveData<String> done = new MutableLiveData<>();
 
     private ListenerRegistration friendsListener;
     private String myUid;
     private String myName = "";
-    /** Link ảnh nhóm vừa upload (để mở màn hình chat có ảnh ngay); null nếu không đặt ảnh. */
     @Nullable
     private String createdAvatarUrl;
     private final Set<String> excluded = new HashSet<>();
@@ -52,7 +46,6 @@ public class CreateGroupViewModel extends ViewModel {
     public LiveData<String> getError() { return error; }
     public LiveData<String> getDone() { return done; }
 
-    /** @param existingMembers thành viên đã ở trong nhóm (chế độ thêm) – không hiện trong danh sách */
     public void start(@NonNull String uid, @Nullable List<String> existingMembers) {
         if (friendsListener != null) return;
         myUid = uid;
@@ -92,17 +85,12 @@ public class CreateGroupViewModel extends ViewModel {
         });
     }
 
-    /** Tên của mình (dùng cho tin hệ thống); rỗng nếu chưa tải xong. */
     @NonNull
     public String getMyName() { return myName; }
 
     @Nullable
     public String getCreatedAvatarUrl() { return createdAvatarUrl; }
 
-    /**
-     * Tạo nhóm. Nếu có chọn ảnh nhóm thì upload lên Cloudinary (unsigned preset) trước,
-     * xong mới tạo document nhóm với groupAvatar = link ảnh.
-     */
     public void createGroup(@NonNull Context context,
                             @NonNull String groupName,
                             @NonNull List<String> friendIds,
@@ -125,7 +113,6 @@ public class CreateGroupViewModel extends ViewModel {
             @Override
             public void onError(String message) {
                 GroupInfoViewModel.releaseReadPermission(app, avatarUri);
-                // Callback của Cloudinary chạy ở luồng nền → dùng postValue
                 loading.postValue(false);
                 error.postValue(message);
             }
@@ -172,7 +159,7 @@ public class CreateGroupViewModel extends ViewModel {
     }
 
     private String nameOrDefault() {
-        return myName; // tên trống → mỗi máy tự hiện "Một thành viên" / "A member"
+        return myName;
     }
 
     @Override

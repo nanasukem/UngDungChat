@@ -66,9 +66,6 @@ public class UserRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Kiểm tra hồ sơ của tài khoản đã đăng ký khi đăng nhập lại:
-     */
     public void getOrMigrateUserForAuth(@NonNull String uid,
                                         @Nullable String rawPhone,
                                         @NonNull UserCallback callback) {
@@ -362,10 +359,6 @@ public class UserRepo {
                 .set(updates, SetOptions.merge());
     }
 
-    /**
-     * Ghi nhận SĐT đã đăng ký vào phone_index/{+84...} (không chứa dữ liệu cá nhân)
-     * để kiểm tra trùng SĐT ngay trước khi gửi OTP.
-     */
     public void registerPhoneIndex(@NonNull String rawPhone) {
         String normalized = PhoneUtils.normalizePhone(rawPhone);
         if (normalized.isEmpty()) return;
@@ -376,10 +369,6 @@ public class UserRepo {
                 .set(doc, SetOptions.merge());
     }
 
-    /**
-     * Đồng bộ toàn bộ SĐT của các tài khoản cũ trong collection users sang phone_index/{+84...}
-     * để mọi tài khoản cũ đều được chặn ngay trước bước OTP khi đăng ký trùng.
-     */
     public void backfillAllPhoneIndexes() {
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .limit(200)
@@ -407,9 +396,6 @@ public class UserRepo {
                 });
     }
 
-    /**
-     * Kiểm tra nhanh trước khi gửi OTP xem SĐT đã tồn tại trong phone_index/{+84...} chưa.
-     */
     public void isPhoneIndexed(@NonNull String rawPhone, @NonNull PhoneExistsCallback callback) {
         String normalized = PhoneUtils.normalizePhone(rawPhone);
         if (normalized.isEmpty()) {
@@ -426,9 +412,6 @@ public class UserRepo {
                 });
     }
 
-    /**
-     * Xóa dữ liệu hồ sơ người dùng trên Firestore (users/{uid}, friends, labels, phone_index) trước khi xóa tài khoản Auth.
-     */
     public void deleteUserData(@NonNull String uid, @NonNull CompleteCallback callback) {
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
@@ -478,11 +461,6 @@ public class UserRepo {
                 });
     }
 
-    /**
-     * Tìm kiếm người dùng theo tên (nameLower / displayName không dấu) hoặc số điện thoại (+84...).
-     * Kết hợp truy vấn prefix trên Firestore (nameLower) và lọc chứa từ khóa để tìm được cả tên gọi cuối
-     * (VD gõ "Anh" vẫn ra "Huỳnh Anh") cũng như tìm theo số điện thoại.
-     */
     public void searchUsers(@NonNull String rawQuery, @NonNull UsersListCallback callback) {
         String trimmed = rawQuery.trim();
         if (trimmed.isEmpty()) {
@@ -498,7 +476,6 @@ public class UserRepo {
 
         Map<String, User> merged = new LinkedHashMap<>();
 
-        // Bước 1: Truy vấn prefix trực tiếp theo trường nameLower (đúng thiết kế Firestore)
         db.collection(Constants.KEY_COLLECTION_USERS)
                 .orderBy("nameLower")
                 .startAt(queryLower)
@@ -513,7 +490,6 @@ public class UserRepo {
                         }
                     }
 
-                    // Bước 2: Bổ sung tìm theo số điện thoại và tìm chứa từ khóa (tên giữa / tên cuối / không dấu)
                     db.collection(Constants.KEY_COLLECTION_USERS)
                             .limit(100)
                             .get()

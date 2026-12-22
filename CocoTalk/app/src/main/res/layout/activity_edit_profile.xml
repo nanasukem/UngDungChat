@@ -98,7 +98,6 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Tên hiển thị -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilDisplayName"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -122,7 +121,6 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Bio -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilBio"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -149,7 +147,6 @@
                     android:minLines="2" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <!-- Số điện thoại -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilPhone"
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"

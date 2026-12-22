@@ -63,7 +63,6 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <!-- 4 chấm tròn hiển thị trạng thái nhập mã PIN -->
             <LinearLayout
                 android:id="@+id/layoutPinDots"
                 android:layout_width="wrap_content"
@@ -114,7 +113,6 @@
                 tools:text="Mã PIN không đúng"
                 tools:visibility="visible" />
 
-            <!-- Bàn phím số 3x4 phong cách Zalo -->
             <GridLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

@@ -3,7 +3,6 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- Bảng màu Material 3 (tông tím) – khớp mockup Figma -->
     <color name="md_primary">#6750A4</color>
     <color name="md_on_primary">#FFFFFF</color>
     <color name="md_primary_container">#EADDFF</color>
@@ -31,11 +30,9 @@
     <color name="md_surface_container_high">#ECE6F0</color>
     <color name="md_surface_container_highest">#E6E0E9</color>
 
-    <!-- Trạng thái -->
     <color name="status_online">#4CAF50</color>
     <color name="status_online_text">#2E7D32</color>
 
-    <!-- Màu nền avatar (dùng xoay vòng theo tên) -->
     <color name="avatar_bg_1">#EADDFF</color>
     <color name="avatar_fg_1">#21005D</color>
     <color name="avatar_bg_2">#FFD8E4</color>
@@ -47,7 +44,6 @@
     <color name="avatar_bg_5">#FFDDB3</color>
     <color name="avatar_fg_5">#2A1800</color>
 
-    <!-- Tên cũ – giữ lại để code cũ không lỗi, trỏ sang màu mới -->
     <color name="coco_primary">@color/md_primary</color>
     <color name="coco_primary_dark">@color/md_on_primary_container</color>
     <color name="coco_accent">@color/md_tertiary</color>

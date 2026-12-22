@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tin chữ NHẬN (kiểu Messenger): giờ ở giữa (nếu cách xa tin trước), avatar nhỏ ở tin cuối nhóm,
-     bong bóng xám bên trái -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -59,7 +57,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Tên người gửi – chỉ hiện trong chat nhóm -->
             <TextView
                 android:id="@+id/tvSenderName"
                 android:layout_width="wrap_content"
@@ -96,7 +93,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Avatar nhỏ của những người đã xem tới tin này (kiểu Messenger, MessageAdapter.bindSeenHeads) -->
     <LinearLayout
         android:id="@+id/seenHeads"
         android:layout_width="wrap_content"

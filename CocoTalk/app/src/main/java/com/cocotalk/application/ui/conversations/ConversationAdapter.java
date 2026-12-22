@@ -32,7 +32,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** Danh sách cuộc trò chuyện (màn hình 1 – theo mockup "01 – Danh sách chat"). */
 public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapter.ViewHolder> {
 
     public interface OnConversationClickListener {
@@ -42,7 +41,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
                                  @Nullable String avatarUrl);
     }
 
-    /** Nhấn giữ một cuộc trò chuyện (để ghim / bỏ ghim). */
     public interface OnConversationLongClickListener {
         void onConversationLongClick(@NonNull Conversation conversation, boolean pinned);
     }
@@ -50,37 +48,34 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     @Nullable
     private OnConversationLongClickListener longClickListener;
 
-    /** Toàn bộ cuộc trò chuyện tải từ Firestore. */
+    public interface OnConversationMoreListener {
+        void onMore(@NonNull Conversation conversation, boolean pinned, @NonNull View anchor);
+    }
+
+    @Nullable
+    private OnConversationMoreListener moreListener;
+
+    public void setOnConversationMoreListener(@Nullable OnConversationMoreListener listener) {
+        this.moreListener = listener;
+    }
+
     private final List<Conversation> allItems = new ArrayList<>();
-    /** Các cuộc trò chuyện đang hiển thị (đã lọc theo từ khóa tìm kiếm). */
     private final List<Conversation> items = new ArrayList<>();
     private final Map<String, User> users = new HashMap<>();
     private final String myUid;
     private final OnConversationClickListener listener;
-    /** Từ khóa tìm kiếm đã chuẩn hóa (bỏ dấu, chữ thường); rỗng = không lọc. */
     private String query = "";
 
-    // ----- Bộ lọc (kết hợp với tìm kiếm) -----
-    /** Thẻ phân loại của mình, theo thứ tự tạo. */
     private final List<ConversationLabel> labels = new ArrayList<>();
-    /** conversationId → các thẻ đang gắn (dựng lại mỗi khi danh sách thẻ đổi). */
     private final Map<String, List<ConversationLabel>> labelsByConversation = new HashMap<>();
-    /** uid bạn bè; null = chưa tải xong. */
     @Nullable
     private Set<String> friendUids;
-    /** "Theo trạng thái": chỉ hiện cuộc trò chuyện còn tin chưa đọc. */
     private boolean unreadOnly;
-    /** "Theo thẻ phân loại": các thẻ được tick (khớp một trong số đó là được). */
     private final Set<String> labelFilter = new HashSet<>();
-    /** "Tin nhắn từ người lạ": chat 1-1 với người chưa kết bạn. */
     private boolean strangerFilter;
-    /** Chỉ hiển thị các cuộc trò chuyện nhóm. */
     private boolean groupsOnly;
-    /** Các cuộc trò chuyện đã xóa cục bộ (conversationId -> thời điểm xóa). */
     private final Map<String, Long> deletedMap = new HashMap<>();
-    /** Các cuộc trò chuyện đã ẩn (chỉ hiện khi tìm kiếm). */
     private final Set<String> hiddenIds = new HashSet<>();
-    /** true khi từ khóa tìm kiếm khớp chính xác mã PIN ẩn 4 chữ số. */
     private boolean queryMatchesHiddenPin;
 
     public ConversationAdapter(@Nullable String myUid, @NonNull OnConversationClickListener listener) {
@@ -95,13 +90,10 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     public void submitList(@Nullable List<Conversation> list) {
         allItems.clear();
         if (list != null) allItems.addAll(list);
-        // Cuộc trò chuyện mình đã ghim lên đầu; trong mỗi phần vẫn giữ thứ tự mới nhất trước
-        // (List.sort là sắp xếp ổn định nên không làm đảo thứ tự thời gian từ Firestore)
         allItems.sort((a, b) -> Boolean.compare(isPinned(b), isPinned(a)));
         applyFilter();
     }
 
-    /** true nếu mình đã ghim cuộc trò chuyện này. */
     public boolean isPinned(@NonNull Conversation c) {
         return myUid != null && c.getPinnedBy() != null && c.getPinnedBy().contains(myUid);
     }
@@ -109,7 +101,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
     public void setUsers(@Nullable Map<String, User> map) {
         users.clear();
         if (map != null) users.putAll(map);
-        // Tên người dùng vừa tải xong có thể làm kết quả tìm kiếm thay đổi
         applyFilter();
     }
 
@@ -138,7 +129,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         applyFilter();
     }
 
-    /** Cập nhật bộ lọc trạng thái / thẻ / người lạ / nhóm. */
     public void setFilters(boolean unreadOnly, @Nullable Set<String> labelIds, boolean strangers) {
         setFilters(unreadOnly, labelIds, strangers, false);
     }
@@ -152,19 +142,16 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         applyFilter();
     }
 
-    /** true nếu đang bật ít nhất một bộ lọc (không tính ô tìm kiếm). */
     public boolean hasActiveFilter() {
         return unreadOnly || !labelFilter.isEmpty() || strangerFilter || groupsOnly;
     }
 
-    /** Các thẻ đang gắn cho cuộc trò chuyện (rỗng nếu chưa gắn). */
     @NonNull
     public List<ConversationLabel> getLabelsOf(@NonNull Conversation c) {
         List<ConversationLabel> list = labelsByConversation.get(c.getId());
         return list != null ? list : new ArrayList<>();
     }
 
-    /** Chat 1-1 với người chưa là bạn bè. Nhóm không tính là người lạ. */
     public boolean isStranger(@NonNull Conversation c) {
         if (friendUids == null || Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) return false;
         String otherUid = ConversationsViewModel.otherMember(c, myUid);
@@ -207,7 +194,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return resolveTitle(c, context);
     }
 
-    /** Lọc danh sách theo tên bạn bè / tên nhóm / số điện thoại / tin nhắn cuối. */
     public void filter(@Nullable String text) {
         query = normalize(text);
         applyFilter();
@@ -217,7 +203,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return !query.isEmpty();
     }
 
-    /** Số cuộc trò chuyện trước khi lọc. */
     public int getTotalCount() {
         return allItems.size();
     }
@@ -227,8 +212,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         for (Conversation c : allItems) {
             if (isDeletedForMe(c)) continue;
             if (hiddenIds.contains(c.getId())) {
-                // Cuộc trò chuyện đã ẩn: KHÔNG hiện ở danh sách chính, KHÔNG tìm theo nội dung tin nhắn;
-                // chỉ hiện khi gõ đúng tên hoặc mã PIN ẩn 4 số trong ô Tìm kiếm.
                 if (query.isEmpty()) continue;
                 if (queryMatchesHiddenPin || matchesNameOnly(c)) items.add(c);
                 continue;
@@ -239,10 +222,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         notifyDataSetChanged();
     }
 
-    /**
-     * Trạng thái (Chưa đọc) kết hợp VÀ với nhóm "thẻ phân loại";
-     * trong nhóm thẻ (các thẻ + người lạ) chỉ cần khớp một mục là được.
-     */
     private boolean passesFilters(@NonNull Conversation c) {
         if (groupsOnly && !Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) return false;
         if (unreadOnly && unreadOf(c) <= 0) return false;
@@ -274,10 +253,8 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         if (!Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) {
             String otherUid = ConversationsViewModel.otherMember(c, myUid);
             User other = otherUid != null ? users.get(otherUid) : null;
-            // Đặt biệt danh rồi vẫn tìm được theo tên thật
             if (other != null && normalize(other.getDisplayName()).contains(query)) return true;
             if (other != null && other.getPhone() != null) {
-                // So số điện thoại chỉ theo chữ số (bỏ dấu cách, +84...)
                 String digits = query.replaceAll("[^0-9]", "");
                 if (!digits.isEmpty() && other.getPhone().replaceAll("[^0-9]", "").contains(digits)) {
                     return true;
@@ -287,10 +264,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return normalize(c.getLastMessage()).contains(query);
     }
 
-    /**
-     * Tên hiển thị của cuộc trò chuyện: tên nhóm, hoặc tên/số điện thoại người kia.
-     * context == null khi lọc (không cần chuỗi mặc định).
-     */
     @NonNull
     private String resolveTitle(@NonNull Conversation c, @Nullable android.content.Context context) {
         if (Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) {
@@ -298,7 +271,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
             return context != null ? context.getString(R.string.action_new_group) : "";
         }
         String otherUid = ConversationsViewModel.otherMember(c, myUid);
-        // Có biệt danh trong cuộc trò chuyện này → hiện biệt danh thay tên thật
         String nick = c.nicknameOf(otherUid);
         if (nick != null) return nick;
         User other = otherUid != null ? users.get(otherUid) : null;
@@ -309,7 +281,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return context != null ? context.getString(R.string.unknown_user) : "";
     }
 
-    /** Đọc mã màu "#RRGGBB" của thẻ; sai định dạng thì dùng màu đầu bảng. */
     public static int parseColor(@Nullable String hex) {
         try {
             if (hex != null) return Color.parseColor(hex);
@@ -318,7 +289,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
         return Color.parseColor(Constants.LABEL_COLORS[0]);
     }
 
-    /** Bỏ dấu tiếng Việt + chữ thường, để gõ "nguyen" vẫn tìm được "Nguyễn". */
     @NonNull
     static String normalize(@Nullable String text) {
         if (text == null) return "";
@@ -358,7 +328,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
             String otherUid = isGroup ? null : ConversationsViewModel.otherMember(c, myUid);
             User other = otherUid != null ? users.get(otherUid) : null;
 
-            // Tên + avatar
             String title = resolveTitle(c, itemView.getContext());
             String avatarUrl;
             if (isGroup) {
@@ -371,7 +340,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
             b.tvName.setText(title);
             AvatarUtils.bind(b.tvAvatarInitial, b.imgAvatar, title, avatarUrl);
 
-            // Tin cuối: nếu cuộc trò chuyện đang ẩn thì che nội dung, yêu cầu mã PIN
             boolean isHiddenConv = hiddenIds.contains(c.getId());
             if (isHiddenConv) {
                 b.tvLastMessage.setText(R.string.hidden_chat_preview);
@@ -382,12 +350,10 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
                 b.tvUnread.setVisibility(View.GONE);
                 b.tvName.setTypeface(null, Typeface.NORMAL);
             } else {
-                // Tin cuối: thêm "Bạn: " nếu mình là người gửi
                 String last = MessageText.conversationPreview(itemView.getContext(), c);
                 if (myUid != null && myUid.equals(c.getLastSenderId())) {
                     last = itemView.getContext().getString(R.string.prefix_you, last);
                 } else if (isGroup && c.getLastSenderId() != null && !c.getLastSenderId().isEmpty()) {
-                    // Nhóm: thêm tên người gửi, VD "An: Chào cả nhóm" (tin hệ thống không có người gửi)
                     String senderName = c.nicknameOf(c.getLastSenderId());
                     if (senderName == null) {
                         User sender = users.get(c.getLastSenderId());
@@ -403,7 +369,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
                 if (typing) b.tvLastMessage.setText(R.string.typing_indicator);
                 b.tvTime.setText(TimeUtils.formatConversationTime(itemView.getContext(), c.getLastMessageTime()));
 
-                // Số tin chưa đọc
                 Integer unread = (c.getUnreadCount() != null && myUid != null) ? c.getUnreadCount().get(myUid) : null;
                 boolean hasUnread = unread != null && unread > 0;
                 b.tvUnread.setVisibility(hasUnread ? View.VISIBLE : View.GONE);
@@ -423,7 +388,6 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
             final String finalAvatar = avatarUrl;
             itemView.setOnClickListener(v -> listener.onConversationClick(c, finalTitle, otherUid, finalAvatar));
 
-            // Thẻ phân loại: hiện tên thẻ đầu tiên theo màu của thẻ, "+N" nếu gắn nhiều thẻ
             List<ConversationLabel> convLabels = getLabelsOf(c);
             if (convLabels.isEmpty()) {
                 b.tvLabel.setVisibility(View.GONE);
@@ -434,19 +398,25 @@ public class ConversationAdapter extends RecyclerView.Adapter<ConversationAdapte
                 if (convLabels.size() > 1) text += " +" + (convLabels.size() - 1);
                 b.tvLabel.setText(text);
                 b.tvLabel.setTextColor(color);
-                // Nền cùng màu thẻ nhưng nhạt (độ trong suốt ~18%)
                 b.tvLabel.setBackgroundTintList(ColorStateList.valueOf(
                         (color & 0x00FFFFFF) | 0x2E000000));
                 b.tvLabel.setVisibility(View.VISIBLE);
             }
 
-            // Ghim: hiện biểu tượng; nhấn giữ để ghim / bỏ ghim
             boolean pinned = isPinned(c);
             b.ivPinned.setVisibility(pinned ? View.VISIBLE : View.GONE);
             itemView.setOnLongClickListener(v -> {
+                if (moreListener != null) {
+                    moreListener.onMore(c, pinned, b.btnMore);
+                    return true;
+                }
                 if (longClickListener == null) return false;
                 longClickListener.onConversationLongClick(c, pinned);
                 return true;
+            });
+            b.btnMore.setVisibility(moreListener != null ? View.VISIBLE : View.GONE);
+            b.btnMore.setOnClickListener(v -> {
+                if (moreListener != null) moreListener.onMore(c, pinned, v);
             });
         }
     }

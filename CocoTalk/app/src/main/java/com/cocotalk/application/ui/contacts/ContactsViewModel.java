@@ -12,11 +12,6 @@ import com.google.firebase.firestore.ListenerRegistration;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * ViewModel cho tab Danh bạ (Người 1 – tuần 3).
- * Giữ listener Firestore trong ViewModel để xoay màn hình không mất dữ liệu
- * và tự gỡ listener khi ViewModel bị huỷ.
- */
 public class ContactsViewModel extends ViewModel {
 
     private final FriendRepo friendRepo = new FriendRepo();

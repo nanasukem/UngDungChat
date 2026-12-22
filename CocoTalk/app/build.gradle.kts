@@ -65,39 +65,32 @@ android {
 
 dependencies {
 
-    // AndroidX
     implementation(libs.androidx.core.ktx)
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.constraintlayout)
 
-    // Lifecycle - MVVM
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.livedata)
 
-    // Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
     implementation(libs.firebase.messaging)
 
-    // Image & Media
     implementation(libs.glide)
     implementation(libs.circleimageview)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
 
-    // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
-    //SDK
     implementation("im.zego:zego_uikit_prebuilt_call_android:+")
 
-    //Cloudinary
     implementation("com.cloudinary:cloudinary-android:2.5.0")
 
 }

@@ -18,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Danh sách bạn bè có checkbox – dùng khi tạo nhóm và khi thêm thành viên. */
 public class SelectFriendAdapter extends RecyclerView.Adapter<SelectFriendAdapter.ViewHolder> {
 
     public interface OnSelectionChangedListener {
@@ -26,9 +25,10 @@ public class SelectFriendAdapter extends RecyclerView.Adapter<SelectFriendAdapte
     }
 
     private final List<FriendRepo.FriendItem> items = new ArrayList<>();
-    /** uid các bạn đang được chọn (giữ thứ tự chọn). */
     private final Set<String> selected = new LinkedHashSet<>();
     private final OnSelectionChangedListener listener;
+    @Nullable
+    private String pendingPreselect;
 
     public SelectFriendAdapter(@NonNull OnSelectionChangedListener listener) {
         this.listener = listener;
@@ -37,12 +37,28 @@ public class SelectFriendAdapter extends RecyclerView.Adapter<SelectFriendAdapte
     public void submitList(@Nullable List<FriendRepo.FriendItem> list) {
         items.clear();
         if (list != null) items.addAll(list);
-        // Bỏ chọn những người không còn trong danh sách
         Set<String> visible = new LinkedHashSet<>();
         for (FriendRepo.FriendItem item : items) visible.add(item.getUser().getUid());
         selected.retainAll(visible);
+        if (pendingPreselect != null && visible.contains(pendingPreselect)) {
+            selected.add(pendingPreselect);
+            pendingPreselect = null;
+        }
         notifyDataSetChanged();
         listener.onSelectionChanged(selected.size());
+    }
+
+    public void preselect(@Nullable String uid) {
+        if (uid == null) return;
+        for (FriendRepo.FriendItem item : items) {
+            if (uid.equals(item.getUser().getUid())) {
+                selected.add(uid);
+                notifyDataSetChanged();
+                listener.onSelectionChanged(selected.size());
+                return;
+            }
+        }
+        pendingPreselect = uid;
     }
 
     @NonNull
@@ -50,7 +66,6 @@ public class SelectFriendAdapter extends RecyclerView.Adapter<SelectFriendAdapte
         return new ArrayList<>(selected);
     }
 
-    /** Tên hiển thị của các bạn đã chọn, cùng thứ tự với getSelectedIds(). */
     @NonNull
     public List<String> getSelectedNames() {
         List<String> names = new ArrayList<>();
@@ -65,7 +80,6 @@ public class SelectFriendAdapter extends RecyclerView.Adapter<SelectFriendAdapte
         return names;
     }
 
-    /** Biệt danh (nếu có) → tên hiển thị → số điện thoại. */
     @NonNull
     public static String displayName(@NonNull FriendRepo.FriendItem item) {
         String nickname = item.getRequest() != null ? item.getRequest().getNickname() : null;

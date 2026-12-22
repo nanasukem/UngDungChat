@@ -55,25 +55,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Adapter tin nhắn trong màn hình Chat – giao diện theo kiểu Messenger:
- *  - Tin liên tiếp của cùng một người được gom nhóm, bo góc thay đổi theo vị trí (đầu / giữa / cuối nhóm).
- *  - Giờ hiện ở giữa màn hình khi cách tin trước > 15 phút; bấm vào bong bóng để xem giờ của tin đó.
- *  - Tin cuối của mình hiện "Đang gửi / Đã gửi / Đã nhận" khi chưa ai xem.
- *  - "Seen heads": dưới tin mới nhất mà mỗi người khác đã xem (hoặc vừa gửi) hiện avatar tròn nhỏ của
- *    người đó; khi họ đọc / gửi tin mới hơn thì avatar dời xuống. Không hiện avatar của chính mình.
- *  - Tin chỉ có 1–3 emoji hiện to, không có bong bóng.
- *  - Khi người kia đang nhập → bong bóng 3 chấm nhảy ở cuối danh sách.
- *  - Nhấn giữ một tin để mở menu: sao chép, ghim / bỏ ghim, thu hồi (tin của mình).
- *  - Tin sticker hiện hình to, không có bong bóng.
- *
- * QUY ƯỚC VỚI NGƯỜI 3 (Media & Gọi điện):
- *  - Mỗi loại tin có viewType riêng (hằng số VT_... bên dưới). Số lẻ = tin mình gửi, số chẵn = tin nhận.
- *  - Mọi ViewHolder kế thừa BaseHolder và cài đặt bind(message, isMine, showAvatar).
- *    Trước khi bind, adapter đã điền sẵn groupPosition / showTimeHeader – holder dùng
- *    bubbleBackground(...), bindTimeHeader(...), statusFor(...) để có cùng kiểu Messenger.
- *  - Người 3 thêm holder cho ảnh / video / file / audio / cuộc gọi vào onCreateViewHolder (chỗ đánh dấu TODO).
- */
 public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public static final int VT_TEXT_SENT = 1;
@@ -90,26 +71,22 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public static final int VT_CALL_RECEIVED = 52;
     public static final int VT_STICKER_SENT = 61;
     public static final int VT_STICKER_RECEIVED = 62;
-    public static final int VT_SYSTEM = 90; // tin hệ thống của nhóm
+    public static final int VT_LOCATION_SENT = 71;
+    public static final int VT_LOCATION_RECEIVED = 72;
+    public static final int VT_SYSTEM = 90;
     public static final int VT_TYPING = 99;
 
-    /** Vị trí của tin trong một nhóm tin liên tiếp cùng người gửi. */
     public static final int GROUP_SINGLE = 0;
     public static final int GROUP_FIRST = 1;
     public static final int GROUP_MIDDLE = 2;
     public static final int GROUP_LAST = 3;
 
-    /** Cách nhau hơn 15 phút → hiện giờ ở giữa màn hình và bắt đầu nhóm mới (giống Messenger). */
     private static final long TIME_HEADER_GAP_MS = 15 * 60 * 1000L;
 
-    /** Lớp cha của mọi ViewHolder tin nhắn. */
     public abstract static class BaseHolder extends RecyclerView.ViewHolder {
-        /** GROUP_SINGLE / FIRST / MIDDLE / LAST – adapter điền trước khi gọi bind. */
         protected int groupPosition = GROUP_SINGLE;
-        /** true nếu cần hiện giờ ở giữa màn hình phía trên tin này. */
         protected boolean showTimeHeader;
 
-        /** Hàng avatar "đã xem" ở cuối item (id seenHeads trong layout); null nếu layout không có. */
         @Nullable
         protected final LinearLayout seenHeads;
 
@@ -118,14 +95,9 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             seenHeads = itemView.findViewById(R.id.seenHeads);
         }
 
-        /**
-         * @param isMine     tin do mình gửi
-         * @param showAvatar chỉ true với tin nhận cuối cùng trong một nhóm tin liên tiếp của cùng người
-         */
         public abstract void bind(@NonNull Message message, boolean isMine, boolean showAvatar);
     }
 
-    /** Nhấn giữ một tin → màn hình Chat hiện menu thao tác (sao chép / ghim / thu hồi). */
     public interface OnMessageActionListener {
         void onMessageLongClick(@NonNull Message message, boolean isMine);
     }
@@ -135,23 +107,85 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     @Nullable
     private OnMessageActionListener actionListener;
     private User otherUser;
-    /** Tin cuối cùng do mình gửi – chỉ tin này hiện trạng thái. */
     private Message lastMine;
     private Map<String, Long> deliveredAt = new HashMap<>();
-    /** Các tin đang được bấm để xem giờ. */
     private final Set<String> expanded = new HashSet<>();
     private boolean otherTyping;
-    /** Chat nhóm: uid → thông tin thành viên (để hiện tên + avatar người gửi). */
     private final Map<String, User> memberUsers = new HashMap<>();
     private boolean groupChat;
-    /** Người đang nhập trong nhóm (null ở chat 1-1 → dùng otherUser). */
     private User typingUser;
-    /** uid → biệt danh trong cuộc trò chuyện; có biệt danh thì hiện thay tên thật. */
     private final Map<String, String> nicknames = new HashMap<>();
-    /** Vị trí tin → những người (khác mình) đang "dừng" ở tin đó, tính lại mỗi khi dữ liệu đổi. */
     private final Map<Integer, List<User>> seenHeadsAt = new HashMap<>();
-    /** Hiện tối đa bấy nhiêu avatar dưới một tin, còn lại gộp thành "+N". */
     private static final int MAX_SEEN_HEADS = 4;
+
+    @Nullable
+    private android.media.MediaPlayer audioPlayer;
+    @Nullable
+    private String playingAudioId;
+
+    public void releaseAudio() {
+        if (audioPlayer != null) {
+            try {
+                audioPlayer.release();
+            } catch (Exception ignored) {
+            }
+            audioPlayer = null;
+        }
+        playingAudioId = null;
+    }
+
+    private void toggleAudio(@NonNull Context context, @NonNull Message m, @NonNull String url) {
+        String id = m.getMessageId() != null ? m.getMessageId() : url;
+        boolean same = id.equals(playingAudioId);
+        releaseAudio();
+        if (!same) {
+            android.media.MediaPlayer player = new android.media.MediaPlayer();
+            audioPlayer = player;
+            playingAudioId = id;
+            player.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .build());
+            player.setOnPreparedListener(android.media.MediaPlayer::start);
+            player.setOnCompletionListener(mp -> {
+                if (audioPlayer == mp) {
+                    releaseAudio();
+                    notifyDataSetChanged();
+                }
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                if (audioPlayer == mp) {
+                    releaseAudio();
+                    Toast.makeText(context, R.string.voice_play_failed, Toast.LENGTH_SHORT).show();
+                    notifyDataSetChanged();
+                }
+                return true;
+            });
+            try {
+                player.setDataSource(url);
+                player.prepareAsync();
+            } catch (Exception e) {
+                releaseAudio();
+                Toast.makeText(context, R.string.voice_play_failed, Toast.LENGTH_SHORT).show();
+            }
+        }
+        notifyDataSetChanged();
+    }
+
+    static void openMap(@NonNull Context context, double lat, double lng) {
+        String q = lat + "," + lng;
+        try {
+            context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("geo:" + q + "?q=" + q)));
+        } catch (android.content.ActivityNotFoundException e) {
+            try {
+                context.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://www.google.com/maps/search/?api=1&query=" + q)));
+            } catch (android.content.ActivityNotFoundException ignored) {
+                Toast.makeText(context, R.string.location_no_map_app, Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
 
     public MessageAdapter(@NonNull String myUid) {
         this.myUid = myUid;
@@ -161,7 +195,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         this.actionListener = listener;
     }
 
-    /** Vị trí của tin trong danh sách (để cuộn tới tin đã ghim); -1 nếu không có. */
     public int positionOf(@Nullable String messageId) {
         if (messageId == null) return -1;
         for (int i = 0; i < messages.size(); i++) {
@@ -170,7 +203,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return -1;
     }
 
-    /** Hiện / ẩn giờ gửi dưới một tin (dùng cho mục "Xem giờ gửi" trong menu). */
     public void toggleTime(@NonNull Message m) {
         String id = m.getMessageId();
         if (id == null) return;
@@ -179,7 +211,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         if (pos >= 0) notifyItemChanged(pos);
     }
 
-    /** Gọi menu thao tác; nếu màn hình không đăng ký thì nhấn giữ tin chữ vẫn sao chép như cũ. */
     private boolean dispatchLongClick(@NonNull View v, @NonNull Message m) {
         if (m.isPending() || Constants.MSG_TYPE_SYSTEM.equals(m.getType())) return false;
         if (actionListener != null) {
@@ -205,14 +236,12 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         notifyDataSetChanged();
     }
 
-    /** Người kia trong chat 1-1 – dùng để vẽ avatar nhỏ cạnh tin nhận, avatar "đã xem" và bong bóng đang nhập. */
     public void setOtherUser(@Nullable User user) {
         this.otherUser = user;
         computeSeenHeads();
         notifyDataSetChanged();
     }
 
-    /** Chat nhóm: cập nhật thông tin các thành viên để hiện tên / avatar người gửi. */
     public void setGroupMembers(@Nullable Map<String, User> users) {
         groupChat = true;
         memberUsers.clear();
@@ -221,14 +250,12 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         notifyDataSetChanged();
     }
 
-    /** Biệt danh của các thành viên (chat 1-1 và nhóm). */
     public void setNicknames(@Nullable Map<String, String> map) {
         nicknames.clear();
         if (map != null) nicknames.putAll(map);
         notifyDataSetChanged();
     }
 
-    /** Tên hiển thị của một người: biệt danh nếu có, không thì tên thật; null nếu chưa biết. */
     @Nullable
     private String nameOf(@Nullable User u) {
         if (u == null) return null;
@@ -237,28 +264,18 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return u.getDisplayName();
     }
 
-    /** Chat nhóm: người đang nhập (hiện avatar cạnh bong bóng 3 chấm). */
     public void setTypingUser(@Nullable User user) {
         this.typingUser = user;
     }
 
-    /** Người gửi một tin: nhóm → tra trong danh sách thành viên; 1-1 → người kia. */
     @Nullable
     private User senderOf(@NonNull Message m) {
         if (!groupChat) return otherUser;
         return m.getSenderId() != null ? memberUsers.get(m.getSenderId()) : null;
     }
 
-    // ===================== SEEN HEADS (AVATAR ĐÃ XEM KIỂU MESSENGER) =====================
-
-    /**
-     * Với mỗi người khác trong cuộc trò chuyện, tìm tin MỚI NHẤT họ đã xem: tin có uid của họ trong
-     * seenBy, hoặc tin do chính họ gửi (gửi tin = đã đọc tới đó). Avatar của họ hiện dưới tin đó.
-     * Tin hệ thống của nhóm không được đánh dấu xem nên bỏ qua.
-     */
     private void computeSeenHeads() {
         seenHeadsAt.clear();
-        // uid → thông tin của những người cần hiện avatar (mọi người trừ mình)
         Map<String, User> readers = new LinkedHashMap<>();
         if (groupChat) {
             for (Map.Entry<String, User> e : memberUsers.entrySet()) {
@@ -288,7 +305,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
-    /** Vẽ hàng avatar nhỏ dưới tin ở vị trí position (ẩn nếu không ai dừng ở tin này). */
     private void bindSeenHeads(@Nullable LinearLayout row, int position) {
         if (row == null) return;
         List<User> users = seenHeadsAt.get(position);
@@ -327,13 +343,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         row.setVisibility(View.VISIBLE);
     }
 
-    /** uid → thời điểm máy người đó nhận tin (từ conversations/{id}.deliveredAt). */
     public void setDeliveredAt(@Nullable Map<String, Long> map) {
         this.deliveredAt = map != null ? map : new HashMap<>();
         if (lastMine != null) notifyDataSetChanged();
     }
 
-    /** Hiện / ẩn bong bóng "đang nhập" ở cuối danh sách. */
     public void setOtherTyping(boolean typing) {
         if (otherTyping == typing) return;
         otherTyping = typing;
@@ -343,16 +357,12 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     public boolean isOtherTyping() { return otherTyping; }
 
-    /** Số tin nhắn (không tính bong bóng đang nhập). */
     public int getMessageCount() { return messages.size(); }
 
     private boolean isMine(Message m) {
         return myUid.equals(m.getSenderId());
     }
 
-    // ===================== TRẠNG THÁI TIN =====================
-
-    /** true nếu tin đã được người khác xem. */
     public boolean isSeen(@NonNull Message m) {
         if (m.getSeenBy() == null) return false;
         for (String uid : m.getSeenBy()) {
@@ -361,10 +371,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return false;
     }
 
-    /**
-     * Trạng thái chữ của tin mình gửi: chỉ trả về cho tin cuối cùng của mình và khi CHƯA được xem
-     * (đã xem thì hiện avatar nhỏ thay cho chữ, giống Messenger). Các trường hợp khác trả về null.
-     */
     @Nullable
     public String statusFor(@NonNull View view, @NonNull Message m) {
         if (m != lastMine || isSeen(m)) return null;
@@ -377,8 +383,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return view.getContext().getString(R.string.message_sent);
     }
 
-
-    // ===================== VIEW TYPE =====================
 
     @Override
     public int getItemViewType(int position) {
@@ -394,6 +398,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             case Constants.MSG_TYPE_AUDIO: return mine ? VT_AUDIO_SENT : VT_AUDIO_RECEIVED;
             case Constants.MSG_TYPE_CALL:  return mine ? VT_CALL_SENT : VT_CALL_RECEIVED;
             case Constants.MSG_TYPE_STICKER: return mine ? VT_STICKER_SENT : VT_STICKER_RECEIVED;
+            case Constants.MSG_TYPE_LOCATION: return mine ? VT_LOCATION_SENT : VT_LOCATION_RECEIVED;
             default:                       return mine ? VT_TEXT_SENT : VT_TEXT_RECEIVED;
         }
     }
@@ -451,21 +456,23 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         )
                 );
 
-            // Hình ảnh
             case VT_IMAGE_SENT:
             case VT_IMAGE_RECEIVED:
 
-                // Video
             case VT_VIDEO_SENT:
             case VT_VIDEO_RECEIVED:
 
-                // File
             case VT_FILE_SENT:
             case VT_FILE_RECEIVED:
 
-                // Cuộc gọi
             case VT_CALL_SENT:
             case VT_CALL_RECEIVED:
+
+            case VT_AUDIO_SENT:
+            case VT_AUDIO_RECEIVED:
+
+            case VT_LOCATION_SENT:
+            case VT_LOCATION_RECEIVED:
 
                 return new MediaMessageHolder(
                         ItemMessageMediaBinding.inflate(
@@ -512,8 +519,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         else h.groupPosition = GROUP_SINGLE;
         h.showTimeHeader = header;
 
-        // Avatar nhỏ chỉ ở tin cuối của nhóm tin nhận; nếu người kia đang nhập ngay sau
-        // tin cuối cùng thì avatar chuyển xuống bong bóng "đang nhập".
         boolean showAvatar = !mine && !joinNext
                 && !(otherTyping && position == messages.size() - 1);
         h.bind(m, mine, showAvatar);
@@ -553,9 +558,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return a.getSenderId() != null && a.getSenderId().equals(b.getSenderId());
     }
 
-    // ===================== TIỆN ÍCH CHO HOLDER =====================
-
-    /** Nội dung chữ của tin: tin chữ → text; loại khác → "[Hình ảnh]"...; tin đã thu hồi → thông báo. */
     private static CharSequence contentOf(@NonNull View view, @NonNull Message m) {
         if (m.isRecalled()) return view.getContext().getString(R.string.message_recalled);
         return ChatRepo.previewFor(view.getContext(), m);
@@ -566,10 +568,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 ctx.getResources().getDisplayMetrics());
     }
 
-    /**
-     * Nền bong bóng bo góc kiểu Messenger: góc phía người gửi nhỏ lại khi nối với tin trên / dưới.
-     * Người 3 dùng lại cho bong bóng ảnh / file.
-     */
     public static GradientDrawable bubbleBackground(@NonNull Context ctx, boolean mine, int groupPosition) {
         float big = dp(ctx, 18), small = dp(ctx, 4);
         boolean topSmall = groupPosition == GROUP_MIDDLE || groupPosition == GROUP_LAST;
@@ -588,7 +586,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return d;
     }
 
-    /** Khoảng cách: 1dp giữa các tin cùng nhóm, 8dp giữa các nhóm. */
     private static void applyGroupSpacing(@NonNull View root, int groupPosition) {
         Context ctx = root.getContext();
         boolean firstOfGroup = groupPosition == GROUP_SINGLE || groupPosition == GROUP_FIRST;
@@ -596,13 +593,11 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 root.getPaddingRight(), (int) dp(ctx, 1));
     }
 
-    /** Giờ ở giữa màn hình phía trên tin. */
     public static void bindTimeHeader(@NonNull TextView tvHeader, boolean show, long createdAt) {
         tvHeader.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) tvHeader.setText(TimeUtils.formatHeaderTime(tvHeader.getContext(), createdAt));
     }
 
-    /** Tin chỉ gồm 1–3 emoji (không có chữ) → hiện to như Messenger. */
     static boolean isEmojiOnly(@Nullable String text) {
         if (text == null) return false;
         String t = text.trim();
@@ -611,7 +606,7 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         for (int i = 0; i < t.length(); ) {
             int cp = t.codePointAt(i);
             i += Character.charCount(cp);
-            if (cp == 0x200D || cp == 0xFE0F || (cp >= 0x1F3FB && cp <= 0x1F3FF)) continue; // ký tự nối / tông da
+            if (cp == 0x200D || cp == 0xFE0F || (cp >= 0x1F3FB && cp <= 0x1F3FF)) continue;
             boolean isEmoji = (cp >= 0x1F000 && cp <= 0x1FAFF) || (cp >= 0x2600 && cp <= 0x27BF)
                     || (cp >= 0x2B00 && cp <= 0x2BFF) || cp == 0x2764;
             if (!isEmoji) return false;
@@ -620,7 +615,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return emoji >= 1 && emoji <= 3;
     }
 
-    /** Chữ + kiểu chữ + nền cho bong bóng tin chữ. */
     private void bindBubble(@NonNull TextView tv, @NonNull Message m, boolean mine, int groupPosition) {
         CharSequence content = contentOf(tv, m);
         tv.setText(content);
@@ -636,7 +630,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         tv.setBackground(bubbleBackground(tv.getContext(), mine, groupPosition));
     }
 
-    /** Bấm bong bóng: hiện / ẩn giờ của tin. Nhấn giữ: menu thao tác. */
     private void bindClicks(@NonNull TextView bubble, @NonNull Message m, @NonNull RecyclerView.ViewHolder holder) {
         bubble.setOnClickListener(v -> {
             String id = m.getMessageId();
@@ -652,7 +645,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         return m.getMessageId() != null && expanded.contains(m.getMessageId());
     }
 
-    // ===================== TIN CHỮ – MÌNH GỬI =====================
     class SentTextHolder extends BaseHolder {
         private final ItemMessageTextSentBinding b;
 
@@ -668,7 +660,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             bindBubble(b.tvMessage, m, true, groupPosition);
             bindClicks(b.tvMessage, m, this);
 
-            // Dòng dưới bong bóng: giờ (khi bấm) và/hoặc trạng thái (tin cuối của mình)
             String status = statusFor(itemView, m);
             String time = isExpanded(m) ? TimeUtils.formatMessageTime(m.getCreatedAt()) : null;
             String line = time != null && status != null ? time + " · " + status
@@ -678,7 +669,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
-    // ===================== TIN CHỮ – NHẬN =====================
     class ReceivedTextHolder extends BaseHolder {
         private final ItemMessageTextReceivedBinding b;
 
@@ -698,7 +688,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             b.tvTime.setVisibility(expandedTime ? View.VISIBLE : View.GONE);
             if (expandedTime) b.tvTime.setText(TimeUtils.formatMessageTime(m.getCreatedAt()));
 
-            // Avatar nhỏ chỉ hiện ở tin cuối của mỗi nhóm; INVISIBLE (không phải GONE) để bong bóng thẳng hàng
             b.avatarContainer.setVisibility(showAvatar ? View.VISIBLE : View.INVISIBLE);
             User sender = senderOf(m);
             if (showAvatar) {
@@ -706,7 +695,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 String url = sender != null ? sender.getAvatarUrl() : null;
                 AvatarUtils.bind(b.tvAvatarInitial, b.imgAvatar, name, url);
             }
-            // Tên người gửi – chỉ chat nhóm, ở tin đầu tiên của mỗi chuỗi tin liên tiếp
             boolean showName = groupChat
                     && (groupPosition == GROUP_SINGLE || groupPosition == GROUP_FIRST);
             b.tvSenderName.setVisibility(showName ? View.VISIBLE : View.GONE);
@@ -718,7 +706,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
-    // ===================== TIN HỆ THỐNG (NHÓM) =====================
     class SystemHolder extends BaseHolder {
         private final ItemMessageSystemBinding b;
 
@@ -734,7 +721,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
-    // ===================== STICKER =====================
     class StickerHolder extends BaseHolder {
         private final ItemMessageStickerBinding b;
 
@@ -750,7 +736,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             b.messageRow.setGravity(isMine ? Gravity.END | Gravity.BOTTOM : Gravity.START | Gravity.BOTTOM);
             b.contentColumn.setGravity(isMine ? Gravity.END : Gravity.START);
 
-            // Avatar + tên người gửi (tin nhận)
             User sender = senderOf(m);
             if (isMine) {
                 b.avatarContainer.setVisibility(View.GONE);
@@ -771,7 +756,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         : itemView.getContext().getString(R.string.unknown_user));
             }
 
-            // Hình sticker; tin đã thu hồi hoặc sticker lạ → hiện chữ trong bong bóng
             int res = m.isRecalled() ? 0 : StickerCatalog.drawableFor(m.getStickerId());
             if (res != 0) {
                 b.imgSticker.setVisibility(View.VISIBLE);
@@ -793,7 +777,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             b.imgSticker.setOnLongClickListener(v -> dispatchLongClick(v, m));
             b.tvFallback.setOnLongClickListener(v -> dispatchLongClick(v, m));
 
-            // Giờ (khi bấm) + trạng thái (tin cuối của mình)
             String status = isMine ? statusFor(itemView, m) : null;
             String time = isExpanded(m) ? TimeUtils.formatMessageTime(m.getCreatedAt()) : null;
             String line = time != null && status != null ? time + " · " + status
@@ -803,7 +786,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
     }
 
-    // ===================== ĐANG NHẬP (3 CHẤM NHẢY) =====================
     class TypingHolder extends RecyclerView.ViewHolder {
         private final ItemMessageTypingBinding b;
         private final List<ObjectAnimator> animators = new ArrayList<>();
@@ -862,17 +844,14 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
             resetMediaViews();
 
-            // Khoảng cách giữa các tin nhắn
             applyGroupSpacing(itemView, groupPosition);
 
-            // Thời gian phía trên tin nhắn
             bindTimeHeader(
                     b.tvTimeHeader,
                     showTimeHeader,
                     m.getCreatedAt()
             );
 
-            // Tin gửi bên phải, tin nhận bên trái
             b.messageRow.setGravity(
                     isMine
                             ? Gravity.END | Gravity.BOTTOM
@@ -899,6 +878,10 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
                     bindCall(m, isMine);
 
+                } else if (Constants.MSG_TYPE_LOCATION.equals(type)) {
+
+                    bindLocation(m);
+
                 } else if (attachment == null
                         || !MediaFileUtils.isValidUrl(
                         attachment.getUrl()
@@ -918,6 +901,10 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
                     bindFile(attachment);
 
+                } else if (Constants.MSG_TYPE_AUDIO.equals(type)) {
+
+                    bindAudio(m, attachment);
+
                 } else {
 
                     showFallback(itemView.getContext().getString(R.string.media_unsupported));
@@ -926,7 +913,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
             bindMessageStatus(m, isMine);
 
-            // Nhấn giữ để mở menu (ghim / thu hồi / xem giờ gửi)
             View.OnLongClickListener menuListener = v -> dispatchLongClick(v, m);
 
             b.imageCard.setOnLongClickListener(menuListener);
@@ -946,8 +932,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
             return attachments.get(0);
         }
-
-        // ===================== HIỂN THỊ ẢNH =====================
 
         private void bindImage(Attachment attachment) {
 
@@ -975,8 +959,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     )
             );
         }
-
-        // ===================== HIỂN THỊ VIDEO =====================
 
         private void bindVideo(Attachment attachment) {
 
@@ -1036,8 +1018,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             bindDownloadButton(attachment);
         }
 
-        // ===================== HIỂN THỊ FILE =====================
-
         private void bindFile(Attachment attachment) {
 
             b.imgMessage.setVisibility(View.GONE);
@@ -1092,7 +1072,54 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             bindDownloadButton(attachment);
         }
 
-        // ===================== HIỂN THỊ CUỘC GỌI =====================
+        private void bindAudio(Message m, Attachment attachment) {
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            String id = m.getMessageId() != null ? m.getMessageId() : attachment.getUrl();
+            boolean playing = id != null && id.equals(playingAudioId);
+
+            b.tvMediaTitle.setVisibility(View.VISIBLE);
+            b.tvMediaTitle.setText(R.string.voice_message_title);
+            b.tvMediaTitle.setCompoundDrawablesWithIntrinsicBounds(
+                    playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                    0, 0, 0);
+            b.tvMediaTitle.setCompoundDrawablePadding((int) dp(itemView.getContext(), 8));
+
+            b.tvMediaDetail.setVisibility(View.VISIBLE);
+            b.tvMediaDetail.setText(MediaFileUtils.formatDuration(attachment.getDuration()));
+
+            b.btnMediaAction.setVisibility(View.VISIBLE);
+            b.btnMediaAction.setText(playing ? R.string.voice_pause : R.string.voice_play);
+
+            View.OnClickListener toggle = v -> toggleAudio(v.getContext(), m, attachment.getUrl());
+            b.btnMediaAction.setOnClickListener(toggle);
+            b.tvMediaTitle.setOnClickListener(toggle);
+        }
+
+        private void bindLocation(Message m) {
+
+            b.imgMessage.setVisibility(View.GONE);
+
+            double lat = m.getLatitude();
+            double lng = m.getLongitude();
+
+            b.tvMediaTitle.setVisibility(View.VISIBLE);
+            b.tvMediaTitle.setText(R.string.location_title);
+            b.tvMediaTitle.setCompoundDrawablesWithIntrinsicBounds(
+                    android.R.drawable.ic_dialog_map, 0, 0, 0);
+            b.tvMediaTitle.setCompoundDrawablePadding((int) dp(itemView.getContext(), 8));
+
+            b.tvMediaDetail.setVisibility(View.VISIBLE);
+            b.tvMediaDetail.setText(String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng));
+
+            b.btnMediaAction.setVisibility(View.VISIBLE);
+            b.btnMediaAction.setText(R.string.location_open_map);
+
+            View.OnClickListener open = v -> openMap(v.getContext(), lat, lng);
+            b.btnMediaAction.setOnClickListener(open);
+            b.tvMediaTitle.setOnClickListener(open);
+        }
 
         private void bindCall(Message message, boolean isMine) {
 
@@ -1174,8 +1201,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             );
         }
 
-        // ===================== TẢI FILE =====================
-
         private void bindDownloadButton(Attachment attachment) {
 
             b.btnMediaDownload.setVisibility(View.VISIBLE);
@@ -1191,8 +1216,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             );
         }
 
-        // ===================== THUMBNAIL VIDEO =====================
-
         private String getVideoThumbnailUrl(String videoUrl) {
 
             if (videoUrl == null
@@ -1200,7 +1223,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 return videoUrl;
             }
 
-            // Bỏ query string nếu có
             int query = videoUrl.indexOf('?');
 
             String url = query >= 0
@@ -1220,8 +1242,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     "/video/upload/so_0,w_480,c_limit/"
             ) + ".jpg";
         }
-
-        // ===================== AVATAR NGƯỜI GỬI =====================
 
         private void bindSenderAvatar(
                 Message m,
@@ -1259,8 +1279,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             }
         }
 
-        // ===================== TRẠNG THÁI TIN NHẮN =====================
-
         private void bindMessageStatus(
                 Message message,
                 boolean isMine
@@ -1291,8 +1309,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             b.tvTime.setText(line);
         }
 
-        // ===================== NỘI DUNG KHÔNG TỒN TẠI =====================
-
         private void showFallback(String text) {
 
             b.imgMessage.setVisibility(View.GONE);
@@ -1301,8 +1317,6 @@ public class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
             b.tvImageFallback.setText(text);
         }
-
-        // ===================== RESET VIEW =====================
 
         private void resetMediaViews() {
 

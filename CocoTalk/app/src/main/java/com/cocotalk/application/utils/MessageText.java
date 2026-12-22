@@ -15,40 +15,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Dựng chữ hiển thị cho tin nhắn theo NGÔN NGỮ CỦA NGƯỜI XEM (không phải người gửi).
- *
- * Firestore chỉ lưu dữ liệu thô (loại tin, tên file, hành động nhóm, tên người...), còn câu chữ
- * như "[Hình ảnh]" / "[Photo]" hay "An đã thêm Bình vào nhóm" / "An added Bình to the group"
- * được dựng ở đây từ strings.xml. Dữ liệu cũ chưa có các trường mới thì dùng lại chữ đã lưu.
- */
 public final class MessageText {
 
-    // Giá trị của trường systemAction (tin hệ thống của nhóm)
     public static final String SYS_CREATE = "create";
     public static final String SYS_ADD = "add";
     public static final String SYS_REMOVE = "remove";
     public static final String SYS_LEAVE = "leave";
     public static final String SYS_TRANSFER_ADMIN = "transfer_admin";
     public static final String SYS_RENAME = "rename";
-    public static final String SYS_AVATAR = "avatar";               // đổi ảnh nhóm
-    public static final String SYS_AVATAR_REMOVE = "avatar_remove"; // gỡ ảnh nhóm
-    /**
-     * Đặt / gỡ biệt danh (cả chat 1-1 lẫn nhóm). targetNames = [tên thật người được đặt],
-     * rỗng nếu tự đặt cho mình; systemNickname = biệt danh mới, rỗng nếu gỡ.
-     */
+    public static final String SYS_AVATAR = "avatar";
+    public static final String SYS_AVATAR_REMOVE = "avatar_remove";
     public static final String SYS_NICKNAME = "nickname";
-    /** Hai người vừa trở thành bạn bè (tạo phòng chat 1-1 + tin hệ thống). */
     public static final String SYS_FRIEND_ACCEPTED = "friend_accepted";
 
-    /** lastMessageType khi tin cuối đã bị thu hồi. */
     public static final String TYPE_RECALLED = "recalled";
 
     private MessageText() { }
 
-    // ===================== XEM TRƯỚC THEO LOẠI TIN =====================
-
-    /** Chữ xem trước cho một tin (dùng ở thanh ghim, trả lời, danh sách chat...). */
     @NonNull
     public static String previewFor(@NonNull Context context, @NonNull Message m) {
         if (m.isRecalled()) return context.getString(R.string.message_recalled);
@@ -103,17 +86,11 @@ public final class MessageText {
         }
     }
 
-    // ===================== DÒNG XEM TRƯỚC Ở DANH SÁCH CHAT =====================
-
-    /**
-     * Dòng tóm tắt của cuộc trò chuyện. Tin chữ → đúng nội dung người gửi gõ;
-     * loại khác / tin hệ thống / tin đã thu hồi → dựng theo ngôn ngữ máy đang xem.
-     */
     @NonNull
     public static String conversationPreview(@NonNull Context context, @NonNull Conversation c) {
         String saved = c.getLastMessage() != null ? c.getLastMessage() : "";
         String type = c.getLastMessageType();
-        if (type == null || type.isEmpty()) return saved; // dữ liệu cũ
+        if (type == null || type.isEmpty()) return saved;
         if (TYPE_RECALLED.equals(type)) return context.getString(R.string.message_recalled);
         if (Constants.MSG_TYPE_SYSTEM.equals(type)) {
             Map<String, Object> s = c.getLastSystem();
@@ -125,8 +102,6 @@ public final class MessageText {
         return previewForType(context, type, c.getLastFileName(), c.getLastCallType(),
                 c.getLastCallStatus(), saved);
     }
-
-    // ===================== TIN HỆ THỐNG CỦA NHÓM =====================
 
     @NonNull
     public static String systemText(@NonNull Context context, @NonNull Message m) {
@@ -211,7 +186,6 @@ public final class MessageText {
         }
     }
 
-    /** "An", "An và Bình", "An, Bình và Chi" (hoặc "An and Bình"... theo ngôn ngữ). */
     @NonNull
     public static String joinNames(@NonNull Context context, @NonNull List<String> raw) {
         List<String> names = new ArrayList<>();

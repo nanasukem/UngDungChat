@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Menu lọc cuộc trò chuyện (mở từ nút lọc trên thanh tiêu đề):
-   - Theo trạng thái: Tất cả / Chưa đọc
-   - Theo thẻ phân loại: mỗi thẻ một ô tick (thêm bằng code vào labelContainer) + "Tin nhắn từ người lạ"
-   - Quản lý thẻ phân loại
--->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="280dp"
@@ -63,7 +57,6 @@
         android:textAppearance="?attr/textAppearanceTitleSmall"
         android:textColor="?attr/colorOnSurfaceVariant" />
 
-    <!-- Danh sách thẻ dài thì cuộn, để menu không tràn màn hình -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollLabels"
         android:layout_width="match_parent"

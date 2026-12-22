@@ -13,7 +13,6 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Khởi tạo Cloudinary
         CloudinaryManager.init(getApplicationContext());
         WindowCompat.enableEdgeToEdge(getWindow());
         setContentView(R.layout.activity_main);

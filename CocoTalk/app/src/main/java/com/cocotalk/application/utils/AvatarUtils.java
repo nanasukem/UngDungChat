@@ -11,7 +11,6 @@ import androidx.core.content.ContextCompat;
 import com.bumptech.glide.Glide;
 import com.cocotalk.application.R;
 
-/** Hiển thị avatar: ảnh thật nếu có, nếu không thì chữ cái đầu trên nền màu (màu cố định theo tên). */
 public final class AvatarUtils {
     private AvatarUtils() {}
 
@@ -41,7 +40,6 @@ public final class AvatarUtils {
         tvInitial.setText(initialOf(name));
     }
 
-    /** Lấy chữ cái đầu của TÊN (từ cuối cùng), VD "Phan Minh Thy" -> "T". */
     public static String initialOf(@Nullable String name) {
         if (name == null || name.trim().isEmpty()) return "?";
         String[] parts = name.trim().split("\\s+");

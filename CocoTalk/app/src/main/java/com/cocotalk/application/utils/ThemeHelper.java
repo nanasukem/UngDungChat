@@ -6,10 +6,6 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
 
-/**
- * Quản lý chế độ giao diện Sáng / Tối / Theo hệ thống (Người 1 – Tuần 5).
- * Tương thích sẵn với values-night/colors.xml và values-night/themes.xml.
- */
 public final class ThemeHelper {
 
     public static final String THEME_SYSTEM = "system";

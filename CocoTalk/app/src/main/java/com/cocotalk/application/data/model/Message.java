@@ -7,26 +7,27 @@ public class Message {
     private String messageId;
     private String conversationId;
     private String senderId;
-    private String type; // text / image / video / file / audio / call / location
+    private String type;
     private String text;
     private List<Attachment> attachments;
     private List<String> seenBy;
     private boolean isRecalled;
     private boolean isPinned;
+    private long pinnedAt;
     private long createdAt;
-    // Chỉ dùng trên máy: true khi tin còn đang gửi lên server (chưa lưu lên Firestore)
     private boolean pending;
     private String callType;
     private String callStatus;
     private long callDuration;
-    // Tin sticker: id sticker có sẵn trong app (xem StickerCatalog)
     private String stickerId;
-    // Tin hệ thống của nhóm: lưu dữ liệu thô, máy người xem tự dựng câu theo ngôn ngữ (xem MessageText)
-    private String systemAction;     // create / add / remove / leave / rename / avatar / nickname
-    private String actorName;        // người thực hiện
-    private List<String> targetNames; // người được thêm / bị xóa
-    private String systemGroupName;  // tên nhóm (khi tạo / đổi tên)
-    private String systemNickname;   // biệt danh mới (khi đặt biệt danh; rỗng = gỡ biệt danh)
+    private String systemAction;
+    private String actorName;
+    private List<String> targetNames;
+    private String systemGroupName;
+    private String systemNickname;
+
+    private double latitude;
+    private double longitude;
 
     public Message() {
         this.attachments = new ArrayList<>();
@@ -72,6 +73,9 @@ public class Message {
 
     public boolean isPinned() { return isPinned; }
     public void setPinned(boolean pinned) { isPinned = pinned; }
+
+    public long getPinnedAt() { return pinnedAt; }
+    public void setPinnedAt(long pinnedAt) { this.pinnedAt = pinnedAt; }
 
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
@@ -119,4 +123,10 @@ public class Message {
 
     public String getSystemNickname() { return systemNickname; }
     public void setSystemNickname(String systemNickname) { this.systemNickname = systemNickname; }
+
+    public double getLatitude() { return latitude; }
+    public void setLatitude(double latitude) { this.latitude = latitude; }
+
+    public double getLongitude() { return longitude; }
+    public void setLongitude(double longitude) { this.longitude = longitude; }
 }

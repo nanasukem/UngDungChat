@@ -116,12 +116,10 @@ public class FriendRequestAdapter extends RecyclerView.Adapter<FriendRequestAdap
             }
 
             if (isSentByMe) {
-                // Người gửi lời mời: Ẩn nút "Đồng ý", nút bên phải hiển thị "Thu hồi" (Hủy lời mời)
                 binding.btnAccept.setVisibility(View.GONE);
                 binding.btnDecline.setVisibility(View.VISIBLE);
                 binding.btnDecline.setText(R.string.add_friend_btn_cancel_request);
             } else {
-                // Người nhận lời mời: Hiển thị cả "Đồng ý" và "Từ chối"
                 binding.btnAccept.setVisibility(View.VISIBLE);
                 binding.btnDecline.setVisibility(View.VISIBLE);
                 binding.btnAccept.setText(R.string.btn_accept);

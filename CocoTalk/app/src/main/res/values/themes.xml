@@ -1,5 +1,4 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Theme chính của app – Material 3, tông tím (khớp mockup Figma) -->
     <style name="Base.Theme.CocoTalk" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>
@@ -36,7 +35,6 @@
 
     <style name="Theme.CocoTalk" parent="Base.Theme.CocoTalk" />
 
-    <!-- Chữ tiêu đề mục (VD: "Lời mời kết bạn", "Bạn bè") -->
     <style name="TextAppearance.CocoTalk.SectionTitle" parent="TextAppearance.Material3.TitleSmall">
         <item name="android:textColor">?attr/colorPrimary</item>
         <item name="android:textStyle">bold</item>

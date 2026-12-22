@@ -33,10 +33,6 @@ import com.cocotalk.application.utils.ThemeHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseUser;
 
-/**
- * Màn hình Cài đặt ứng dụng (Người 1 – Tuần 4):
- * Quản lý Tài khoản & Bảo mật, Đa ngôn ngữ (Việt/Anh/Theo hệ thống), Thông báo, Giới thiệu và Đăng xuất.
- */
 public class SettingsActivity extends AppCompatActivity {
 
     public static final int RESULT_LANGUAGE_CHANGED = 1001;
@@ -232,7 +228,6 @@ public class SettingsActivity extends AppCompatActivity {
                     if (!chosen.equals(current)) {
                         LocaleHelper.changeLanguage(this, chosen);
 
-                        // Đồng bộ trường language lên Firestore users/{uid}
                         String uid = authRepo.getCurrentUid();
                         if (uid != null) {
                             userRepo.updateLanguage(uid, LocaleHelper.getResolvedLanguage(this));
@@ -263,7 +258,6 @@ public class SettingsActivity extends AppCompatActivity {
             return;
         }
 
-        // Bắt buộc xác thực mật khẩu hiện tại trước khi cho phép đặt mật khẩu mới
         EditText input = new EditText(this);
         input.setHint(R.string.change_password_old_hint);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -330,7 +324,6 @@ public class SettingsActivity extends AppCompatActivity {
         try {
             startActivity(intent);
         } catch (Exception ignored) {
-            // Bỏ qua nếu thiết bị không có màn hình cài đặt thông báo chuẩn
         }
     }
 
@@ -361,7 +354,6 @@ public class SettingsActivity extends AppCompatActivity {
         String uid = currentUser.getUid();
         binding.rowDeleteAccount.setEnabled(false);
 
-        // Chỉ sau khi xác thực lại mật khẩu thành công mới xóa dữ liệu Firestore & Firebase Auth
         userRepo.deleteUserData(uid, new UserRepo.CompleteCallback() {
             @Override
             public void onSuccess() {
@@ -415,7 +407,6 @@ public class SettingsActivity extends AppCompatActivity {
                 ? PhoneUtils.normalizePhone(currentUser.getPhoneNumber())
                 : "";
         if (phone.isEmpty() || !authRepo.currentUserHasPasswordProvider()) {
-            // Tài khoản chưa liên kết mật khẩu (chỉ OTP cũ) -> xóa trực tiếp sau xác nhận
             executeDeleteAccount();
             return;
         }

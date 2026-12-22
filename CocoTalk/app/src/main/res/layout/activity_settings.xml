@@ -33,7 +33,6 @@
             android:orientation="vertical"
             android:paddingBottom="40dp">
 
-            <!-- ===== Tài khoản & Bảo mật ===== -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -50,7 +49,6 @@
                 android:background="@drawable/bg_rounded_container"
                 android:orientation="vertical">
 
-                <!-- Chỉnh sửa hồ sơ -->
                 <LinearLayout
                     android:id="@+id/rowEditProfile"
                     android:layout_width="match_parent"
@@ -107,7 +105,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="52dp" />
 
-                <!-- Đổi mật khẩu -->
                 <LinearLayout
                     android:id="@+id/rowChangePassword"
                     android:layout_width="match_parent"
@@ -164,7 +161,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="52dp" />
 
-                <!-- Khóa ứng dụng bằng mã PIN (Mức 3) -->
                 <LinearLayout
                     android:id="@+id/rowAppLock"
                     android:layout_width="match_parent"
@@ -232,7 +228,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="52dp" />
 
-                <!-- Danh sách đã chặn -->
                 <LinearLayout
                     android:id="@+id/rowBlockedUsers"
                     android:layout_width="match_parent"
@@ -289,7 +284,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="52dp" />
 
-                <!-- Xóa tài khoản -->
                 <LinearLayout
                     android:id="@+id/rowDeleteAccount"
                     android:layout_width="match_parent"
@@ -342,7 +336,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- ===== Ngôn ngữ & Hiển thị ===== -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -359,7 +352,6 @@
                 android:background="@drawable/bg_rounded_container"
                 android:orientation="vertical">
 
-                <!-- Ngôn ngữ -->
                 <LinearLayout
                     android:id="@+id/rowLanguage"
                     android:layout_width="match_parent"
@@ -427,7 +419,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="52dp" />
 
-                <!-- Giao diện Sáng / Tối (Chế độ tối – Mức 3) -->
                 <LinearLayout
                     android:id="@+id/rowTheme"
                     android:layout_width="match_parent"
@@ -491,7 +482,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- ===== Thông báo ===== -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -571,7 +561,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- ===== Thông tin ứng dụng ===== -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -641,7 +630,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Nút Đăng xuất -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnLogout"
                 style="@style/Widget.Material3.Button.TonalButton"

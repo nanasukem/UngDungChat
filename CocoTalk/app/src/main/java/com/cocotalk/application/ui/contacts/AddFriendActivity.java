@@ -158,14 +158,12 @@ public class AddFriendActivity extends AppCompatActivity {
                 binding.btnAction.setTextColor(onPrimaryColor);
                 break;
             case PENDING_SENT:
-                // Cho phép người gửi thu hồi lời mời kết bạn
                 binding.btnAction.setEnabled(true);
                 binding.btnAction.setText(R.string.add_friend_btn_cancel_request);
                 binding.btnAction.setBackgroundTintList(ColorStateList.valueOf(errorContainerColor));
                 binding.btnAction.setTextColor(onErrorContainerColor);
                 break;
             case PENDING_RECEIVED:
-                // Cho phép bấm Đồng ý kết bạn ngay
                 binding.btnAction.setEnabled(true);
                 binding.btnAction.setText(R.string.btn_accept);
                 binding.btnAction.setBackgroundTintList(ColorStateList.valueOf(primaryColor));

@@ -6,25 +6,18 @@ import com.cocotalk.application.data.repository.UserRepo;
 import com.cocotalk.application.utils.Constants;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.messaging.FirebaseMessagingService;
+import im.zego.zpns_android_plugin_fcm.FCMMessageService;
 import com.google.firebase.messaging.RemoteMessage;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
 
-/**
- * Nhận thông báo đẩy FCM. App đã lưu fcmToken của mỗi người vào users/{uid}.fcmToken.
- *
- * Hiện tại nhóm KHÔNG có server, nên chưa có ai gửi FCM: thông báo khi app đang mở / chạy nền
- * do MessageNotifier đảm nhận. Nếu sau này thêm Cloud Function (cần gói Blaze) gửi tin dạng
- * "data" với các khóa: conversationId, type, members (uid cách nhau bằng dấu phẩy), senderId,
- * title, body, thì service này sẽ hiện thông báo kể cả khi app đã bị tắt.
- */
-public class CocoTalkMessagingService extends FirebaseMessagingService {
+public class CocoTalkMessagingService extends FCMMessageService {
 
     @Override
     public void onNewToken(@NonNull String token) {
+        super.onNewToken(token);
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user != null) {
             new UserRepo().refreshFcmToken(user.getUid());
@@ -35,7 +28,10 @@ public class CocoTalkMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(@NonNull RemoteMessage message) {
         Map<String, String> data = message.getData();
         String conversationId = data.get("conversationId");
-        if (conversationId == null || conversationId.isEmpty()) return;
+        if (conversationId == null || conversationId.isEmpty()) {
+            super.onMessageReceived(message);
+            return;
+        }
 
         FirebaseUser me = FirebaseAuth.getInstance().getCurrentUser();
         String myUid = me != null ? me.getUid() : null;

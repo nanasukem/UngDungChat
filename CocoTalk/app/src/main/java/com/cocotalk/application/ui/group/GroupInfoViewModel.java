@@ -24,10 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ViewModel cho màn hình Thông tin nhóm: lắng nghe nhóm realtime, tải thông tin thành viên,
- * xóa thành viên / rời nhóm / đổi tên nhóm / đổi ảnh nhóm / đặt biệt danh.
- */
 public class GroupInfoViewModel extends ViewModel {
 
     private final GroupRepo groupRepo = new GroupRepo();
@@ -37,9 +33,7 @@ public class GroupInfoViewModel extends ViewModel {
     private final MutableLiveData<Map<String, User>> users = new MutableLiveData<>(new HashMap<>());
     private final MutableLiveData<String> error = new MutableLiveData<>();
     private final MutableLiveData<Integer> toastRes = new MutableLiveData<>();
-    /** true khi mình không còn trong nhóm (đã rời / bị xóa / nhóm bị xóa) → đóng màn hình. */
     private final MutableLiveData<Boolean> notMember = new MutableLiveData<>(false);
-    /** true khi đang upload ảnh nhóm lên Cloudinary. */
     private final MutableLiveData<Boolean> uploadingAvatar = new MutableLiveData<>(false);
 
     private final Map<String, User> userCache = new HashMap<>();
@@ -73,8 +67,6 @@ public class GroupInfoViewModel extends ViewModel {
 
             @Override
             public void onError(String message) {
-                // Sau khi rời nhóm hoặc giải tán nhóm, Security Rules thu hồi quyền đọc
-                // nên listener sẽ báo PERMISSION_DENIED — không hiện lỗi giả mà đóng màn hình.
                 if (leavingOrDisbanding) {
                     notMember.setValue(true);
                     return;
@@ -106,11 +98,10 @@ public class GroupInfoViewModel extends ViewModel {
         }
     }
 
-    /** Tên của mình để ghi vào tin hệ thống. */
     @NonNull
     private String myName() {
         String name = GroupMemberAdapter.displayName(userCache.get(myUid));
-        return name; // tên trống → mỗi máy tự hiện "Một thành viên" / "A member"
+        return name;
     }
 
     public boolean isAdmin() {
@@ -185,9 +176,6 @@ public class GroupInfoViewModel extends ViewModel {
         groupRepo.renameGroup(conversationId, myName(), newName, callback(null));
     }
 
-    // ===================== ẢNH NHÓM =====================
-
-    /** Upload ảnh lên Cloudinary (unsigned preset như các media khác) rồi lưu link vào nhóm. */
     public void changeAvatar(@NonNull Context context, @NonNull Uri uri) {
         if (Boolean.TRUE.equals(uploadingAvatar.getValue())) return;
         uploadingAvatar.setValue(true);
@@ -198,7 +186,6 @@ public class GroupInfoViewModel extends ViewModel {
             @Override
             public void onSuccess(String url) {
                 releaseReadPermission(app, uri);
-                // Callback của Cloudinary chạy ở luồng nền → dùng postValue
                 groupRepo.updateGroupAvatar(conversationId, myName(), url, new ChatRepo.CompleteCallback() {
                     @Override
                     public void onSuccess() {
@@ -227,9 +214,6 @@ public class GroupInfoViewModel extends ViewModel {
         groupRepo.updateGroupAvatar(conversationId, myName(), null, callback(null));
     }
 
-    // ===================== BIỆT DANH =====================
-
-    /** @param nickname rỗng = gỡ biệt danh */
     public void setNickname(@NonNull String uid, @NonNull String realName, @NonNull String nickname) {
         Conversation g = group.getValue();
         if (g == null) return;
@@ -237,12 +221,6 @@ public class GroupInfoViewModel extends ViewModel {
                 myUid, myName(), uid, realName, nickname, callback(null));
     }
 
-    // ===================== QUYỀN ĐỌC ẢNH =====================
-
-    /**
-     * Cloudinary upload bất đồng bộ ở nền nên phải giữ quyền đọc ảnh lâu dài
-     * (giống ChatActivity.uploadMedia); không giữ thì upload treo / lỗi âm thầm.
-     */
     static void keepReadPermission(@NonNull Context context, @NonNull Uri uri) {
         try {
             context.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);

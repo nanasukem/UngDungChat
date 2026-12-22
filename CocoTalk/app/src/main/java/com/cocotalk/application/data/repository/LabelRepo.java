@@ -19,12 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Thẻ phân loại cuộc trò chuyện (riêng từng người dùng):
- *  - users/{uid}/labels/{labelId}: name, color, conversationIds, createdAt
- * Cũng cung cấp danh sách uid bạn bè (users/{uid}/friends, status = accepted)
- * để lọc "Tin nhắn từ người lạ".
- */
 public class LabelRepo {
 
     public interface LabelsCallback {
@@ -50,7 +44,6 @@ public class LabelRepo {
                 .collection(Constants.KEY_SUBCOLLECTION_LABELS);
     }
 
-    /** Lắng nghe realtime các thẻ của mình, cũ nhất trước (thứ tự tạo). */
     public ListenerRegistration listenLabels(@NonNull String uid, @NonNull LabelsCallback callback) {
         return labels(uid)
                 .orderBy("createdAt")
@@ -73,7 +66,6 @@ public class LabelRepo {
                 });
     }
 
-    /** Lắng nghe realtime uid những người đã là bạn bè (đã chấp nhận lời mời). */
     public ListenerRegistration listenFriendUids(@NonNull String uid, @NonNull FriendUidsCallback callback) {
         return db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
@@ -87,7 +79,6 @@ public class LabelRepo {
                     Set<String> uids = new HashSet<>();
                     if (snapshots != null) {
                         for (DocumentSnapshot doc : snapshots.getDocuments()) {
-                            // users/{uid}/friends/{friendUid}: id tài liệu chính là uid người bạn
                             uids.add(doc.getId());
                         }
                     }
@@ -108,7 +99,6 @@ public class LabelRepo {
                 .addOnFailureListener(e -> { if (callback != null) callback.onError(e.getMessage()); });
     }
 
-    /** Đổi tên và/hoặc màu của thẻ. */
     public void updateLabel(@NonNull String uid, @NonNull String labelId,
                             @NonNull String name, @NonNull String color,
                             @Nullable CompleteCallback callback) {
@@ -120,7 +110,6 @@ public class LabelRepo {
                 .addOnFailureListener(e -> { if (callback != null) callback.onError(e.getMessage()); });
     }
 
-    /** Xóa thẻ: các cuộc trò chuyện tự bỏ thẻ vì danh sách gắn thẻ nằm ngay trong tài liệu thẻ. */
     public void deleteLabel(@NonNull String uid, @NonNull String labelId,
                             @Nullable CompleteCallback callback) {
         labels(uid).document(labelId).delete()
@@ -128,10 +117,6 @@ public class LabelRepo {
                 .addOnFailureListener(e -> { if (callback != null) callback.onError(e.getMessage()); });
     }
 
-    /**
-     * Gắn đúng các thẻ trong selectedIds cho một cuộc trò chuyện, bỏ các thẻ còn lại.
-     * Chỉ ghi những thẻ thực sự thay đổi, gộp trong một WriteBatch.
-     */
     public void setConversationLabels(@NonNull String uid, @NonNull String conversationId,
                                       @NonNull List<ConversationLabel> allLabels,
                                       @NonNull Set<String> selectedIds,

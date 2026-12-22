@@ -3,14 +3,6 @@ package com.cocotalk.application.data.model;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Thẻ phân loại do người dùng tự tạo (VD "HỌC", "GIA ĐÌNH") để nhóm các cuộc trò chuyện.
- * Lưu riêng cho từng người tại users/{uid}/labels/{labelId}:
- *  - name: tên thẻ
- *  - color: mã màu dạng "#RRGGBB"
- *  - conversationIds: các cuộc trò chuyện được gắn thẻ này (chỉ mình thấy)
- *  - createdAt: thời điểm tạo (ms), dùng để sắp xếp
- */
 public class ConversationLabel {
     private String id;
     private String name;

@@ -78,8 +78,6 @@ public class SetPasswordActivity extends AppCompatActivity {
         }
 
         if (OtpActivity.FLOW_FORGOT_PASSWORD.equals(flowMode)) {
-            // Đánh dấu đang trong luồng Quên mật khẩu: nếu người dùng thoát/tắt app giữa chừng
-            // thì khi mở lại sẽ tự đăng xuất phiên OTP tạm và quay về trang Đăng nhập.
             setPendingPasswordReset(this, true);
         }
 
@@ -106,7 +104,6 @@ public class SetPasswordActivity extends AppCompatActivity {
             finish();
             return;
         }
-        // Thoát giữa chừng khi đang Quên mật khẩu hoặc Đăng ký -> hủy phiên OTP tạm, quay về Đăng nhập
         setPendingPasswordReset(this, false);
         new AuthRepo().signOut();
         Intent intent = new Intent(this, LoginActivity.class);
@@ -225,7 +222,6 @@ public class SetPasswordActivity extends AppCompatActivity {
 
         viewModel.getPasswordUpdated().observe(this, updated -> {
             if (!Boolean.TRUE.equals(updated) || !FLOW_CHANGE_PASSWORD.equals(flowMode)) return;
-            // Đổi mật khẩu trong Cài đặt thành công -> tự đăng xuất, buộc đăng nhập lại bằng mật khẩu mới
             AuthRepo authRepo = new AuthRepo();
             String uid = authRepo.getCurrentUid();
             if (uid != null) {

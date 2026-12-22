@@ -87,7 +87,6 @@ public final class MediaFileUtils {
         return "application/octet-stream";
     }
 
-    // Tải file vào thư mục Download của ứng dụng
     public static void download(
             Context context,
             String url,
@@ -166,7 +165,6 @@ public final class MediaFileUtils {
         }
     }
 
-    // Mở đường dẫn file bằng ứng dụng phù hợp
     public static void openFile(
             Context context,
             Attachment attachment
@@ -275,7 +273,7 @@ public final class MediaFileUtils {
     public static String formatFileSize(long bytes) {
 
         if (bytes <= 0) {
-            return "—"; // không rõ dung lượng
+            return "—";
         }
 
         if (bytes < 1024) {

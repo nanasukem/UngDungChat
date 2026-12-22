@@ -6,7 +6,9 @@ import android.util.Log;
 
 import java.util.List;
 
+import com.zegocloud.uikit.prebuilt.call.ZegoUIKitPrebuiltCallConfig;
 import com.zegocloud.uikit.prebuilt.call.ZegoUIKitPrebuiltCallService;
+import com.zegocloud.uikit.prebuilt.call.config.ZegoMenuBarButtonName;
 import com.zegocloud.uikit.prebuilt.call.invite.ZegoUIKitPrebuiltCallInvitationConfig;
 import com.zegocloud.uikit.prebuilt.call.invite.internal.ZegoInvitationCallListener;
 import com.zegocloud.uikit.prebuilt.call.invite.internal.ZegoCallUser;
@@ -60,13 +62,29 @@ public class ZegoCallManager {
             ZegoUIKitPrebuiltCallInvitationConfig config =
                     new ZegoUIKitPrebuiltCallInvitationConfig();
 
+            config.provider = invitationData -> {
+                ZegoUIKitPrebuiltCallConfig callConfig =
+                        ZegoUIKitPrebuiltCallInvitationConfig.generateDefaultConfig(invitationData);
+                callConfig.topMenuBarConfig.isVisible = true;
+                List<ZegoMenuBarButtonName> top = new java.util.ArrayList<>();
+                if (callConfig.topMenuBarConfig.buttons != null) {
+                    top.addAll(callConfig.topMenuBarConfig.buttons);
+                }
+                if (!top.contains(ZegoMenuBarButtonName.MINIMIZING_BUTTON)) {
+                    top.add(ZegoMenuBarButtonName.MINIMIZING_BUTTON);
+                }
+                callConfig.topMenuBarConfig.buttons = top;
+                return callConfig;
+            };
+
+            ZegoUIKitPrebuiltCallService.enableFCMPush();
+
             Log.d(TAG, "AppID: " + BuildConfig.ZEGO_APP_ID);
             Log.d(TAG, "UserID: " + userId);
             Log.d(TAG, "UserName: " + userName);
             Log.d(TAG, "AppSign length: "
                     + BuildConfig.ZEGO_APP_SIGN.length());
 
-            // Theo doi loi ZEGOCLOUD
             ZegoUIKitPrebuiltCallService.events
                     .setErrorEventsListener((errorCode, message) -> {
 
@@ -75,7 +93,6 @@ public class ZegoCallManager {
                                         + " - " + message);
                     });
 
-            // Theo doi trang thai ket noi Signaling Plugin
             ZegoUIKitPrebuiltCallService.events.invitationEvents
                     .setPluginConnectListener(
                             (state, event, extendedData) -> {
@@ -100,7 +117,6 @@ public class ZegoCallManager {
             currentUserId = userId;
             initialized = true;
 
-            // Đăng ký theo dõi lịch sử cuộc gọi
             setupCallHistoryListeners();
 
             Log.d(TAG, "Zego init requested");
@@ -129,7 +145,6 @@ public class ZegoCallManager {
 
     public static void logout() {
 
-        // Xóa trạng thái theo dõi lịch sử cuộc gọi
         CallHistoryManager.reset();
 
         if (initialized) {
@@ -223,7 +238,6 @@ public class ZegoCallManager {
                             }
                         });
 
-        // Người gọi nhấn nút hủy cuộc gọi
         ZegoUIKitPrebuiltCallService.events.invitationEvents
                 .setOutgoingCallButtonListener(() -> {
 
@@ -231,7 +245,6 @@ public class ZegoCallManager {
 
                     CallHistoryManager.cancelled();
                 });
-        // Theo dõi cuộc gọi kết thúc
         ZegoUIKitPrebuiltCallService.events.callEvents
                 .setCallEndListener((reason, jsonObject) -> {
 

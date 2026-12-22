@@ -15,7 +15,6 @@ import com.cocotalk.application.ui.conversations.ConversationAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Danh sách thẻ trong màn hình Quản lý thẻ phân loại. */
 public class LabelAdapter extends RecyclerView.Adapter<LabelAdapter.ViewHolder> {
 
     public interface Listener {

@@ -30,13 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Mọi thao tác Firestore liên quan đến cuộc trò chuyện và tin nhắn (Người 2 – Chat).
- *
- * Lưu ý: model của nhóm dùng kiểu long cho thời gian, nhưng trên Firestore thời gian
- * được lưu bằng Timestamp (serverTimestamp). Vì vậy repo này đọc dữ liệu thủ công
- * (parseConversation / parseMessage) thay vì dùng toObject() để tránh lỗi chuyển kiểu.
- */
 public class ChatRepo {
     private final FirebaseFirestore db;
 
@@ -56,28 +49,25 @@ public class ChatRepo {
     }
 
     public interface MetaListener {
-        /**
-         * @param deliveredAt uid → thời điểm (ms) máy của người đó đã nhận tin mới nhất
-         * @param typing      uid → thời điểm (ms) người đó báo "đang nhập" gần nhất
-         * @param nicknames   uid → biệt danh trong cuộc trò chuyện này
-         */
         void onMeta(@NonNull Map<String, Long> deliveredAt,
                     @NonNull Map<String, Long> typing,
                     @NonNull Map<String, String> nicknames);
     }
 
-    /** Coi là "đang nhập" nếu lần báo gần nhất cách đây chưa quá 10 giây (phòng khi app bị tắt đột ngột). */
     public static final long TYPING_TIMEOUT_MS = 10_000L;
 
     public interface UserListener {
         void onUser(@Nullable User user);
     }
 
+    public interface ConversationListener {
+        void onConversation(@Nullable Conversation conversation);
+    }
+
     public ChatRepo() {
         this.db = FirebaseFirestore.getInstance();
     }
 
-    /** Id chat 1-1: ghép 2 uid theo thứ tự chữ cái để A nhắn B hay B nhắn A đều ra cùng 1 id. */
     public static String directConversationId(@NonNull String uid1, @NonNull String uid2) {
         return uid1.compareTo(uid2) < 0 ? uid1 + "_" + uid2 : uid2 + "_" + uid1;
     }
@@ -86,12 +76,6 @@ public class ChatRepo {
         return db.collection(Constants.KEY_COLLECTION_CONVERSATIONS).document(conversationId);
     }
 
-    // ===================== DANH SÁCH CUỘC TRÒ CHUYỆN =====================
-
-    /**
-     * Lắng nghe realtime các cuộc trò chuyện có mình tham gia, mới nhất lên đầu.
-     * Cần index ghép: conversations (members array-contains + lastMessageTime desc) – đã tạo trên Firebase.
-     */
     public ListenerRegistration listenConversations(@NonNull String myUid,
                                                     @NonNull ConversationsCallback callback) {
         return db.collection(Constants.KEY_COLLECTION_CONVERSATIONS)
@@ -107,7 +91,6 @@ public class ChatRepo {
                         for (DocumentSnapshot doc : snapshots.getDocuments()) {
                             markDelivered(doc, myUid);
                             Conversation c = parseConversation(doc);
-                            // Ẩn cuộc trò chuyện chưa có tin nhắn nào
                             if (c.getLastMessage() != null && !c.getLastMessage().isEmpty()) {
                                 list.add(c);
                             }
@@ -117,15 +100,11 @@ public class ChatRepo {
                 });
     }
 
-    // ===================== TIN NHẮN =====================
-
-    /** Lắng nghe realtime tin nhắn của một cuộc trò chuyện, cũ trước – mới sau. */
     public ListenerRegistration listenMessages(@NonNull String conversationId,
                                                @NonNull MessagesCallback callback) {
         return conversationRef(conversationId)
                 .collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
                 .orderBy("createdAt", Query.Direction.ASCENDING)
-                // INCLUDE: báo cả lúc tin chuyển từ "đang gửi" sang "đã lưu lên server"
                 .addSnapshotListener(MetadataChanges.INCLUDE, (snapshots, error) -> {
                     if (error != null) {
                         callback.onError(error.getMessage());
@@ -137,24 +116,11 @@ public class ChatRepo {
                             list.add(parseMessage(doc, conversationId));
                         }
                     }
-                    // Tin vừa gửi (chưa có giờ server) dùng giờ ước tính; sắp xếp lại cho chắc chắn đúng thứ tự
                     Collections.sort(list, (a, b) -> Long.compare(a.getCreatedAt(), b.getCreatedAt()));
                     callback.onResult(list);
                 });
     }
 
-    /**
-     * Gửi một tin nhắn (dùng chung cho mọi loại tin: chữ, ảnh, video, file, cuộc gọi...).
-     * Trong CÙNG MỘT lần ghi (batch):
-     *  1. Thêm tin vào conversations/{id}/messages
-     *  2. Cập nhật bản tóm tắt: lastMessage, lastSenderId, lastMessageTime
-     *  3. Tăng unreadCount của người nhận lên 1, của mình về 0
-     * Nếu cuộc trò chuyện chưa tồn tại (chat 1-1 lần đầu) thì tự tạo luôn.
-     *
-     * @param conversationType Constants.CONVERSATION_TYPE_DIRECT hoặc _GROUP
-     * @param members          danh sách thành viên (bắt buộc với chat 1-1 để tạo mới)
-     * @param preview          chữ hiện ở danh sách chat, VD "Chào bạn" hoặc "[Hình ảnh]" – lấy từ previewFor()
-     */
     public void sendMessage(@NonNull String conversationId,
                             @NonNull String conversationType,
                             @NonNull List<String> members,
@@ -183,6 +149,10 @@ public class ChatRepo {
         if (Constants.MSG_TYPE_STICKER.equals(message.getType()) && message.getStickerId() != null) {
             msg.put("stickerId", message.getStickerId());
         }
+        if (Constants.MSG_TYPE_LOCATION.equals(message.getType())) {
+            msg.put("latitude", message.getLatitude());
+            msg.put("longitude", message.getLongitude());
+        }
         msg.put("seenBy", Collections.singletonList(myUid));
         msg.put("isRecalled", false);
         msg.put("isPinned", false);
@@ -196,11 +166,10 @@ public class ChatRepo {
         Map<String, Object> conv = new HashMap<>();
         conv.put("type", conversationType);
         if (Constants.CONVERSATION_TYPE_DIRECT.equals(conversationType)) {
-            conv.put("members", members); // chat 1-1: đảm bảo có danh sách thành viên khi tạo mới
+            conv.put("members", members);
         }
-        conv.put("lastMessage", preview); // chữ dự phòng cho bản app cũ
+        conv.put("lastMessage", preview);
         conv.put("lastSenderId", myUid);
-        // Dữ liệu thô để máy người xem tự dựng dòng xem trước theo ngôn ngữ của họ
         String lastType = message.getType() != null ? message.getType() : Constants.MSG_TYPE_TEXT;
         conv.put("lastMessageType", lastType);
         String lastFileName = null;
@@ -217,8 +186,6 @@ public class ChatRepo {
         conv.put("unreadCount", unread);
 
         WriteBatch batch = db.batch();
-        // Lưu ý khi viết Security Rules: tin nhắn và cuộc trò chuyện mới được tạo trong cùng batch,
-        // nên rule của messages phải dùng getAfter(...) thay vì get(...) để đọc danh sách members.
         batch.set(convRef, conv, SetOptions.merge());
         batch.set(msgRef, msg);
         batch.commit()
@@ -230,15 +197,6 @@ public class ChatRepo {
                 });
     }
 
-    // ===================== THU HỒI / GHIM =====================
-
-    /**
-     * Thu hồi tin nhắn (chỉ người gửi): đánh dấu isRecalled = true, xóa nội dung (chữ, file, sticker)
-     * để người khác không còn đọc được, đồng thời bỏ ghim. Nếu đó là tin cuối cùng thì đổi luôn
-     * dòng tóm tắt ở danh sách chat thành "Tin nhắn đã được thu hồi".
-     *
-     * @param recalledPreview chữ hiện ở danh sách chat; null nếu không phải tin cuối
-     */
     public void recallMessage(@NonNull String conversationId,
                               @NonNull String messageId,
                               @Nullable String recalledPreview,
@@ -250,13 +208,15 @@ public class ChatRepo {
         update.put("text", "");
         update.put("attachments", new ArrayList<>());
         update.put("stickerId", FieldValue.delete());
+        update.put("latitude", FieldValue.delete());
+        update.put("longitude", FieldValue.delete());
         update.put("recalledAt", FieldValue.serverTimestamp());
 
         WriteBatch batch = db.batch();
         batch.update(convRef.collection(Constants.KEY_SUBCOLLECTION_MESSAGES).document(messageId), update);
         if (recalledPreview != null) {
             batch.update(convRef,
-                    "lastMessage", recalledPreview, // chữ dự phòng cho bản app cũ
+                    "lastMessage", recalledPreview,
                     "lastMessageType", MessageText.TYPE_RECALLED);
         }
         batch.commit()
@@ -268,7 +228,6 @@ public class ChatRepo {
                 });
     }
 
-    /** Ghim / bỏ ghim một tin nhắn (mọi thành viên đều thấy thanh "Tin nhắn đã ghim"). */
     public void setMessagePinned(@NonNull String conversationId,
                                  @NonNull String messageId,
                                  boolean pinned,
@@ -288,10 +247,6 @@ public class ChatRepo {
                 });
     }
 
-    /**
-     * Ghim / bỏ ghim cuộc trò chuyện cho riêng mình: thêm / xóa uid trong pinnedBy.
-     * Danh sách chat đưa các cuộc trò chuyện mình đã ghim lên đầu.
-     */
     public void setConversationPinned(@NonNull String conversationId,
                                       @NonNull String myUid,
                                       boolean pinned,
@@ -306,18 +261,75 @@ public class ChatRepo {
                 });
     }
 
-    /** Đặt số tin chưa đọc của mình về 0 khi mở cuộc trò chuyện. */
+    public ListenerRegistration listenConversation(@NonNull String conversationId,
+                                                   @NonNull ConversationListener listener) {
+        return conversationRef(conversationId).addSnapshotListener((doc, error) -> {
+            if (error == null && doc != null && doc.exists()) {
+                listener.onConversation(parseConversation(doc));
+            } else {
+                listener.onConversation(null);
+            }
+        });
+    }
+
+    public void getMessagesOnce(@NonNull String conversationId, @NonNull MessagesCallback callback) {
+        conversationRef(conversationId)
+                .collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .get()
+                .addOnSuccessListener(snapshots -> {
+                    List<Message> list = new ArrayList<>();
+                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                        list.add(parseMessage(doc, conversationId));
+                    }
+                    callback.onResult(list);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void getMyPinnedConversations(@NonNull String myUid, @NonNull ConversationsCallback callback) {
+        db.collection(Constants.KEY_COLLECTION_CONVERSATIONS)
+                .whereArrayContains("members", myUid)
+                .get()
+                .addOnSuccessListener(snapshots -> {
+                    List<Conversation> pinned = new ArrayList<>();
+                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                        Conversation c = parseConversation(doc);
+                        if (c.getPinnedBy() != null && c.getPinnedBy().contains(myUid)) pinned.add(c);
+                    }
+                    callback.onResult(pinned);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void getMyGroups(@NonNull String myUid, @NonNull ConversationsCallback callback) {
+        db.collection(Constants.KEY_COLLECTION_CONVERSATIONS)
+                .whereArrayContains("members", myUid)
+                .get()
+                .addOnSuccessListener(snapshots -> {
+                    List<Conversation> groups = new ArrayList<>();
+                    for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                        Conversation c = parseConversation(doc);
+                        if (Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())) groups.add(c);
+                    }
+                    Collections.sort(groups, (a, b) -> Long.compare(b.getLastMessageTime(), a.getLastMessageTime()));
+                    callback.onResult(groups);
+                })
+                .addOnFailureListener(e -> callback.onError(e.getMessage()));
+    }
+
+    public void markAsUnread(@NonNull String conversationId, @NonNull String myUid) {
+        conversationRef(conversationId)
+                .update("unreadCount." + myUid, 1)
+                .addOnFailureListener(e -> { });
+    }
+
     public void markAsRead(@NonNull String conversationId, @NonNull String myUid) {
         conversationRef(conversationId)
                 .update("unreadCount." + myUid, 0)
-                .addOnFailureListener(e -> { /* cuộc trò chuyện chưa tồn tại – bỏ qua */ });
+                .addOnFailureListener(e -> { });
     }
 
-    /**
-     * Đánh dấu "đã nhận": khi danh sách chat của mình nhận được tin mới do người khác gửi,
-     * ghi deliveredAt.{myUid} = giờ server vào cuộc trò chuyện. Người gửi so sánh với giờ gửi tin
-     * để hiện "Đã nhận". Chỉ ghi khi cần (deliveredAt cũ hơn tin mới nhất) để không lặp vô hạn.
-     */
     private void markDelivered(@NonNull DocumentSnapshot doc, @NonNull String myUid) {
         if (doc.getMetadata().hasPendingWrites()) return;
         String lastSender = doc.getString("lastSenderId");
@@ -327,14 +339,10 @@ public class ChatRepo {
         if (lastTime > 0 && delivered < lastTime) {
             doc.getReference()
                     .update("deliveredAt." + myUid, FieldValue.serverTimestamp())
-                    .addOnFailureListener(e -> { /* bỏ qua, lần sau ghi lại */ });
+                    .addOnFailureListener(e -> { });
         }
     }
 
-    /**
-     * Lắng nghe deliveredAt + typing + nicknames của một cuộc trò chuyện –
-     * màn hình Chat dùng để hiện "Đã nhận", bong bóng "đang nhập" và biệt danh.
-     */
     public ListenerRegistration listenMeta(@NonNull String conversationId,
                                            @NonNull MetaListener listener) {
         return conversationRef(conversationId).addSnapshotListener((doc, error) -> {
@@ -347,17 +355,12 @@ public class ChatRepo {
         });
     }
 
-    /**
-     * Báo "đang nhập" (typing = true) hoặc đã ngừng (false) vào conversations/{id}.typing.{uid}.
-     * Dùng update nên nếu cuộc trò chuyện chưa có tin nào (chưa tồn tại) thì bỏ qua.
-     */
     public void setTyping(@NonNull String conversationId, @NonNull String myUid, boolean typing) {
         conversationRef(conversationId)
                 .update("typing." + myUid, typing ? FieldValue.serverTimestamp() : FieldValue.delete())
-                .addOnFailureListener(e -> { /* cuộc trò chuyện chưa tồn tại – bỏ qua */ });
+                .addOnFailureListener(e -> { });
     }
 
-    /** true nếu có người khác (không phải mình) đang nhập. */
     public static boolean someoneElseTyping(@Nullable Map<String, Long> typing, @Nullable String myUid) {
         if (typing == null) return false;
         long now = System.currentTimeMillis();
@@ -368,8 +371,6 @@ public class ChatRepo {
         return false;
     }
 
-    /** Đọc một map uid → Timestamp trong document thành uid → mili-giây. */
-    /** Đọc một map uid → chữ (VD nicknames); bỏ các giá trị rỗng. */
     public static Map<String, String> stringMap(@NonNull DocumentSnapshot doc, @NonNull String field) {
         Map<String, String> out = new HashMap<>();
         Object raw = doc.get(field);
@@ -394,10 +395,6 @@ public class ChatRepo {
         return out;
     }
 
-    /**
-     * Đánh dấu "đã xem": thêm uid của mình vào seenBy của các tin người khác gửi mà mình chưa xem.
-     * Người gửi sẽ thấy "· Đã xem" dưới tin của họ (MessageAdapter kiểm tra seenBy.size() > 1).
-     */
     public void markSeen(@NonNull String conversationId, @NonNull String myUid,
                          @Nullable List<Message> messages) {
         if (messages == null || messages.isEmpty()) return;
@@ -405,20 +402,19 @@ public class ChatRepo {
         int count = 0;
         for (Message m : messages) {
             if (m.getMessageId() == null || myUid.equals(m.getSenderId())) continue;
-            if (Constants.MSG_TYPE_SYSTEM.equals(m.getType())) continue; // tin hệ thống của nhóm
+            if (Constants.MSG_TYPE_SYSTEM.equals(m.getType())) continue;
             if (m.getSeenBy() != null && m.getSeenBy().contains(myUid)) continue;
             batch.update(conversationRef(conversationId)
                             .collection(Constants.KEY_SUBCOLLECTION_MESSAGES)
                             .document(m.getMessageId()),
                     "seenBy", FieldValue.arrayUnion(myUid));
-            if (++count >= 450) break; // batch tối đa 500 thao tác
+            if (++count >= 450) break;
         }
         if (count > 0) {
-            batch.commit().addOnFailureListener(e -> { /* lỗi mạng – lần mở sau sẽ đánh dấu lại */ });
+            batch.commit().addOnFailureListener(e -> { });
         }
     }
 
-    /** Lắng nghe realtime thông tin người kia (tên, avatar, online) cho thanh tiêu đề màn hình Chat. */
     public ListenerRegistration listenUser(@NonNull String uid, @NonNull UserListener listener) {
         return db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(uid)
@@ -443,15 +439,10 @@ public class ChatRepo {
                 });
     }
 
-    // ===================== TIỆN ÍCH =====================
-
-    /** Chữ hiển thị ở danh sách chat cho từng loại tin. */
     public static String previewFor(@NonNull Context context, @NonNull Message m) {
-        // Dựng theo ngôn ngữ máy hiện tại; câu chữ nằm trong MessageText / strings.xml
         return MessageText.previewFor(context, m);
     }
 
-    /** Đổi Timestamp / Long / Date của Firestore sang mili-giây. */
     public static long toMillis(@Nullable Object value) {
         if (value instanceof Timestamp) return ((Timestamp) value).toDate().getTime();
         if (value instanceof Date) return ((Date) value).getTime();
@@ -517,6 +508,10 @@ public class ChatRepo {
         m.setCallStatus(doc.getString("callStatus"));
         Long callDuration = doc.getLong("callDuration");
         m.setCallDuration(callDuration != null ? callDuration : 0L);
+        Double latitude = doc.getDouble("latitude");
+        Double longitude = doc.getDouble("longitude");
+        m.setLatitude(latitude != null ? latitude : 0d);
+        m.setLongitude(longitude != null ? longitude : 0d);
         long created = toMillis(doc.get("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE));
         m.setCreatedAt(created > 0 ? created : System.currentTimeMillis());
         Boolean recalled = doc.getBoolean("isRecalled");
@@ -524,6 +519,8 @@ public class ChatRepo {
         m.setRecalled(recalled != null && recalled);
         Boolean pinned = doc.getBoolean("isPinned");
         m.setPinned(pinned != null && pinned);
+        long pinnedAt = toMillis(doc.get("pinnedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE));
+        m.setPinnedAt(pinnedAt > 0 ? pinnedAt : (m.isPinned() ? m.getCreatedAt() : 0L));
         m.setSeenBy(toStringList(doc.get("seenBy")));
         m.setPending(doc.getMetadata().hasPendingWrites());
 

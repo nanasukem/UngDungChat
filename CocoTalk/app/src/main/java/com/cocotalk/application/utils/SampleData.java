@@ -11,10 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Dữ liệu mẫu để dựng / kiểm tra giao diện danh sách chat và màn hình Chat khi CHƯA cần Firebase
- * (khớp với mockup Figma). Đổi ENABLED = true để bật, false để dùng dữ liệu thật trên Firestore.
- */
 public final class SampleData {
     private SampleData() {}
 

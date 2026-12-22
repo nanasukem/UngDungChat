@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tin chữ MÌNH GỬI (kiểu Messenger): giờ ở giữa (nếu cách xa tin trước), bong bóng tím bên phải,
-     dòng trạng thái / avatar "đã xem" nhỏ bên dưới tin cuối -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -56,7 +54,6 @@
 
     </LinearLayout>
 
-    <!-- Avatar nhỏ của những người đã xem tới tin này (kiểu Messenger, MessageAdapter.bindSeenHeads) -->
     <LinearLayout
         android:id="@+id/seenHeads"
         android:layout_width="wrap_content"

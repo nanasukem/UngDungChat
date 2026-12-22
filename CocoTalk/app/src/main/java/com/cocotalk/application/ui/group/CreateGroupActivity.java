@@ -26,22 +26,17 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Màn hình Tạo nhóm (chọn bạn bè + đặt tên nhóm + ảnh nhóm tùy chọn).
- * Dùng lại cho "Thêm thành viên" khi truyền EXTRA_CONVERSATION_ID: ẩn ô tên nhóm,
- * bỏ những người đã ở trong nhóm khỏi danh sách.
- */
 public class CreateGroupActivity extends AppCompatActivity {
 
     public static final String EXTRA_CONVERSATION_ID = "extra_conversation_id";
     public static final String EXTRA_EXISTING_MEMBERS = "extra_existing_members";
+    public static final String EXTRA_PRESELECT_UID = "extra_preselect_uid";
 
     private ActivityCreateGroupBinding binding;
     private CreateGroupViewModel viewModel;
     private SelectFriendAdapter adapter;
-    private String conversationId; // null = tạo nhóm mới
+    private String conversationId;
     private boolean busy;
-    /** Ảnh nhóm đã chọn (chưa upload); null = không đặt ảnh. */
     @Nullable
     private Uri avatarUri;
 
@@ -53,12 +48,16 @@ public class CreateGroupActivity extends AppCompatActivity {
                 }
             });
 
-    /** Mở màn hình tạo nhóm mới. */
     public static void startCreate(@NonNull Context context) {
         context.startActivity(new Intent(context, CreateGroupActivity.class));
     }
 
-    /** Mở màn hình thêm thành viên vào nhóm có sẵn. */
+    public static void startCreateWith(@NonNull Context context, @NonNull String uid) {
+        Intent intent = new Intent(context, CreateGroupActivity.class);
+        intent.putExtra(EXTRA_PRESELECT_UID, uid);
+        context.startActivity(intent);
+    }
+
     public static void startAddMembers(@NonNull Context context,
                                        @NonNull String conversationId,
                                        @Nullable List<String> existingMembers) {
@@ -102,6 +101,7 @@ public class CreateGroupActivity extends AppCompatActivity {
         binding.btnConfirm.setText(addMode ? R.string.group_add_button : R.string.group_create_button);
 
         adapter = new SelectFriendAdapter(this::onSelectionChanged);
+        if (!addMode) adapter.preselect(getIntent().getStringExtra(EXTRA_PRESELECT_UID));
         binding.rvFriends.setAdapter(adapter);
 
         binding.btnConfirm.setOnClickListener(v -> confirm());
@@ -126,7 +126,6 @@ public class CreateGroupActivity extends AppCompatActivity {
         viewModel.getDone().observe(this, id -> {
             if (id == null) return;
             if (conversationId == null) {
-                // Tạo xong → mở luôn màn hình chat của nhóm
                 String name = textOf();
                 List<String> members = new ArrayList<>(adapter.getSelectedIds());
                 members.add(0, myUid);
@@ -170,8 +169,6 @@ public class CreateGroupActivity extends AppCompatActivity {
         }
         viewModel.createGroup(this, name, ids, avatarUri);
     }
-
-    // ===================== ẢNH NHÓM =====================
 
     private void onAvatarClick() {
         if (busy) return;

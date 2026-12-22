@@ -21,7 +21,6 @@ import com.google.firebase.auth.FirebaseUser;
 
 public class CocoTalkApp extends Application {
 
-    /** Số màn hình đang hiển thị. > 0 nghĩa là app đang mở trên màn hình. */
     private int startedActivities = 0;
 
     @Override
@@ -34,10 +33,6 @@ public class CocoTalkApp extends Application {
         startMessageNotifications();
     }
 
-    /**
-     * Thông báo tin nhắn: đăng nhập → bắt đầu lắng nghe tin mới (và cập nhật fcmToken);
-     * đăng xuất → dừng. Listener sống cùng tiến trình app nên vẫn báo khi app chạy nền.
-     */
     private void startMessageNotifications() {
         MessageNotifier.createChannel(this);
         FirebaseAuth.getInstance().addAuthStateListener(auth -> {
@@ -60,12 +55,6 @@ public class CocoTalkApp extends Application {
         super.attachBaseContext(LocaleHelper.onAttach(base));
     }
 
-    /**
-     * Cập nhật trạng thái online (Người 2 – hiển thị "Đang hoạt động" / "Hoạt động lúc..."):
-     *  - Mở app (màn hình đầu tiên hiện lên)  → isOnline = true
-     *  - Thoát ra ngoài / tắt màn hình        → isOnline = false, lastSeen = giờ hiện tại
-     * Xoay màn hình không bị tính là thoát app.
-     */
     private class PresenceTracker implements ActivityLifecycleCallbacks {
         @Override
         public void onActivityStarted(@NonNull Activity activity) {

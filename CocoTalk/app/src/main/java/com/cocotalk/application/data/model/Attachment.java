@@ -5,7 +5,7 @@ public class Attachment {
     private String fileName;
     private String fileType;
     private long fileSize;
-    private long duration; // cho audio/video
+    private long duration;
 
     public Attachment() {}
 

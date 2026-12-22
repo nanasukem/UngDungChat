@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Màn hình 3 – Danh bạ (theo mockup Figma "03 – Danh bạ") -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -19,7 +18,6 @@
         app:title="@string/title_contacts"
         app:titleTextAppearance="?attr/textAppearanceTitleLarge" />
 
-    <!-- Thanh tìm kiếm (bấm vào để mở màn hình tìm kiếm) -->
     <TextView
         android:id="@+id/searchBar"
         android:layout_width="match_parent"
@@ -50,7 +48,6 @@
             android:orientation="vertical"
             android:paddingBottom="8dp">
 
-            <!-- Ô "Thêm bạn bằng số điện thoại" -->
             <LinearLayout
                 android:id="@+id/cardAddFriend"
                 android:layout_width="match_parent"
@@ -105,7 +102,6 @@
                     app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
-            <!-- Lời mời kết bạn -->
             <TextView
                 android:id="@+id/tvRequestsTitle"
                 android:layout_width="match_parent"
@@ -132,7 +128,6 @@
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="8dp" />
 
-            <!-- Bạn bè -->
             <TextView
                 android:id="@+id/tvFriendsTitle"
                 android:layout_width="match_parent"
@@ -152,7 +147,6 @@
                 tools:itemCount="4"
                 tools:listitem="@layout/item_friend" />
 
-            <!-- Hiện khi chưa có bạn bè -->
             <TextView
                 android:id="@+id/tvPlaceholder"
                 android:layout_width="match_parent"

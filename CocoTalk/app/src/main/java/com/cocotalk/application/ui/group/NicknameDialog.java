@@ -12,26 +12,16 @@ import androidx.annotation.Nullable;
 import com.cocotalk.application.R;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-/**
- * Hộp thoại đặt / gỡ biệt danh cho một thành viên (dùng chung cho chat 1-1 và nhóm).
- * Biệt danh chỉ có hiệu lực trong một cuộc trò chuyện, ai trong cuộc chat cũng thấy.
- */
 public final class NicknameDialog {
 
-    /** Độ dài tối đa của biệt danh. */
     public static final int MAX_LENGTH = 40;
 
     public interface OnNicknameChosen {
-        /** @param nickname biệt danh mới; chuỗi rỗng = gỡ biệt danh */
         void onChosen(@NonNull String nickname);
     }
 
     private NicknameDialog() { }
 
-    /**
-     * @param realName    tên thật của người được đặt (hiện trong gợi ý ô nhập)
-     * @param currentNick biệt danh hiện tại; null nếu chưa có
-     */
     public static void show(@NonNull Context context,
                             @NonNull String realName,
                             @Nullable String currentNick,

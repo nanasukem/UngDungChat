@@ -71,10 +71,6 @@ public class FriendRepo {
         this.db = FirebaseFirestore.getInstance();
     }
 
-    /**
-     * Kiểm tra quan hệ bạn bè hiện tại giữa currentUid và targetUid
-     * tại users/{currentUid}/friends/{targetUid}.
-     */
     public void getFriendRelation(@NonNull String currentUid,
                                   @NonNull String targetUid,
                                   @NonNull FriendRelationCallback callback) {
@@ -97,7 +93,6 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /** Lắng nghe realtime quan hệ bạn bè giữa currentUid và targetUid (cho banner trong màn hình Chat). */
     public ListenerRegistration listenFriendRelation(@NonNull String currentUid,
                                                      @NonNull String targetUid,
                                                      @NonNull FriendRelationCallback callback) {
@@ -122,9 +117,6 @@ public class FriendRepo {
                 });
     }
 
-    /**
-     * Realtime danh sách lời mời kết bạn và danh sách bạn bè.
-     */
     public ListenerRegistration listenFriendsAndRequests(@NonNull String currentUid,
                                                          @NonNull FriendsListCallback callback) {
         return db.collection(Constants.KEY_COLLECTION_USERS)
@@ -209,11 +201,6 @@ public class FriendRepo {
                 });
     }
 
-    /**
-     * Gửi lời mời kết bạn: Ghi 2 chiều trong cùng một WriteBatch theo đúng quy ước:
-     * - users/{currentUid}/friends/{targetUid}: status = pending, senderUid = currentUid
-     * - users/{targetUid}/friends/{currentUid}: status = pending, senderUid = currentUid
-     */
     public void sendFriendRequest(@NonNull String currentUid,
                                   @NonNull String targetUid,
                                   @NonNull CompleteCallback callback) {
@@ -254,9 +241,6 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Chấp nhận lời mời kết bạn: Cập nhật 2 chiều trong cùng một WriteBatch sang status = accepted.
-     */
     public void acceptFriendRequest(@NonNull String currentUid,
                                     @NonNull String friendUid,
                                     @NonNull CompleteCallback callback) {
@@ -282,10 +266,6 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Sau khi đồng ý kết bạn, tự động tạo/cập nhật cuộc trò chuyện 1-1 và ghi tin hệ thống
-     * Cuộc trò chuyện hiện ngay trong tab Tin nhắn của cả 2 phía.
-     */
     private void createFriendAcceptedConversation(@NonNull String accepterUid,
                                                   @NonNull String senderUid) {
         final String[] names = new String[]{"", ""};
@@ -364,9 +344,6 @@ public class FriendRepo {
                 });
     }
 
-    /**
-     * Từ chối hoặc tự hủy lời mời kết bạn đã gửi: Xóa 2 chiều trong cùng một WriteBatch.
-     */
     public void declineOrCancelFriendRequest(@NonNull String currentUid,
                                              @NonNull String friendUid,
                                              @NonNull CompleteCallback callback) {
@@ -389,18 +366,12 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Hủy kết bạn: xóa 2 chiều trong cùng một WriteBatch.
-     */
     public void unfriend(@NonNull String currentUid,
                          @NonNull String friendUid,
                          @NonNull CompleteCallback callback) {
         declineOrCancelFriendRequest(currentUid, friendUid, callback);
     }
 
-    /**
-     * Đặt hoặc gỡ nickname lưu ở phía currentUid.
-     */
     public void updateFriendNickname(@NonNull String currentUid,
                                      @NonNull String friendUid,
                                      @NonNull String nickname,
@@ -414,11 +385,6 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Chặn người dùng:
-     * - currentUid: ghi status = blocked, senderUid = currentUid quản lý trong danh sách đã chặn.
-     * - targetUid: xóa quan hệ bạn bè/lời mời nếu chưa phải trạng thái blocked.
-     */
     public void blockUser(@NonNull String currentUid,
                           @NonNull String targetUid,
                           @NonNull CompleteCallback callback) {
@@ -456,13 +422,10 @@ public class FriendRepo {
         });
     }
 
-    /**
-     * Lắng nghe realtime trạng thái chặn 2 chiều giữa myUid và otherUid cho màn hình Chat 1-1.
-     */
     public ListenerRegistration listenBlockState(@NonNull String myUid,
                                                  @NonNull String otherUid,
                                                  @NonNull BlockStateCallback callback) {
-        final boolean[] state = new boolean[]{false, false}; // [0]=iBlockedThem, [1]=theyBlockedMe
+        final boolean[] state = new boolean[]{false, false};
 
         ListenerRegistration r1 = db.collection(Constants.KEY_COLLECTION_USERS)
                 .document(myUid)
@@ -492,9 +455,6 @@ public class FriendRepo {
         };
     }
 
-    /**
-     * Bỏ chặn người dùng: xóa bản ghi blocked ở users/{currentUid}/friends/{targetUid}.
-     */
     public void unblockUser(@NonNull String currentUid,
                             @NonNull String targetUid,
                             @NonNull CompleteCallback callback) {
@@ -507,9 +467,6 @@ public class FriendRepo {
                 .addOnFailureListener(e -> callback.onError(e.getMessage()));
     }
 
-    /**
-     * Lắng nghe realtime danh sách người dùng đã chặn bởi currentUid.
-     */
     public ListenerRegistration listenBlockedUsers(@NonNull String currentUid,
                                                    @NonNull BlockedListCallback callback) {
         return db.collection(Constants.KEY_COLLECTION_USERS)

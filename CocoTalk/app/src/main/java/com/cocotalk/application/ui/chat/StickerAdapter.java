@@ -11,7 +11,6 @@ import com.cocotalk.application.utils.StickerCatalog;
 
 import java.util.List;
 
-/** Lưới sticker trong bảng chọn sticker của màn hình Chat. Bấm một sticker là gửi luôn. */
 public class StickerAdapter extends RecyclerView.Adapter<StickerAdapter.Holder> {
 
     public interface OnStickerClickListener {

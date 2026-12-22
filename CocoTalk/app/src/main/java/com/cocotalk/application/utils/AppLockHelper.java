@@ -17,10 +17,6 @@ import com.google.firebase.auth.FirebaseAuth;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/**
- * Quản lý khóa ứng dụng bằng mã PIN 4 chữ số (Người 1 – Tuần 5, Mức 3).
- * Mã PIN được băm bằng SHA-256 trước khi lưu vào SharedPreferences.
- */
 public final class AppLockHelper {
 
     public static final int PIN_LENGTH = 4;
@@ -28,7 +24,6 @@ public final class AppLockHelper {
     private static final String KEY_PIN_ENABLED = "pin_lock_enabled";
     private static final String KEY_PIN_HASH = "pin_lock_hash";
 
-    /** Trạng thái đã mở khóa trong phiên chạy hiện tại (reset khi app xuống nền). */
     private static boolean unlockedThisSession = false;
 
     private AppLockHelper() {}

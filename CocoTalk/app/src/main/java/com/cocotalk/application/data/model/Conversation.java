@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 public class Conversation {
-    private String id; // Chat 1-1
-    private String type; // direct / group
+    private String id;
+    private String type;
     private List<String> members;
     private String groupName;
     private String groupAvatar;
@@ -15,17 +15,14 @@ public class Conversation {
     private String lastMessage;
     private String lastSenderId;
     private long lastMessageTime;
-    // Dữ liệu thô của tin cuối để mỗi máy tự dựng dòng xem trước theo ngôn ngữ (xem MessageText)
-    private String lastMessageType;       // text / image / ... / system / recalled; null = dữ liệu cũ
+    private String lastMessageType;
     private String lastFileName;
     private String lastCallType;
     private String lastCallStatus;
-    private Map<String, Object> lastSystem; // {action, actorName, targetNames, groupName}
+    private Map<String, Object> lastSystem;
     private Map<String, Integer> unreadCount;
     private List<String> pinnedBy;
-    // Biệt danh trong cuộc trò chuyện này: uid → biệt danh (ai trong cuộc chat cũng thấy)
     private Map<String, String> nicknames = new HashMap<>();
-    // uid → thời điểm (ms) người đó báo "đang nhập" gần nhất (chỉ đọc, do ChatRepo điền)
     private Map<String, Long> typing = new HashMap<>();
 
     public Conversation() {
@@ -99,7 +96,6 @@ public class Conversation {
         this.nicknames = nicknames != null ? nicknames : new HashMap<>();
     }
 
-    /** Biệt danh của một thành viên; null nếu chưa đặt. */
     public String nicknameOf(String uid) {
         if (uid == null || nicknames == null) return null;
         String nick = nicknames.get(uid);

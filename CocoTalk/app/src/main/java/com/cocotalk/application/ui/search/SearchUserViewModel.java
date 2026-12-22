@@ -20,10 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * ViewModel cho màn hình Tìm kiếm người dùng (Người 1 – Tuần 4).
- * Giữ từ khóa, kết quả tìm kiếm và trạng thái quan hệ bạn bè khi xoay màn hình.
- */
 public class SearchUserViewModel extends ViewModel {
 
     public enum RelationState {
@@ -126,7 +122,6 @@ public class SearchUserViewModel extends ViewModel {
 
             @Override
             public void onError(String message) {
-                // Giữ nguyên dữ liệu hiện có nếu lỗi mạng tạm thời
             }
         });
 
@@ -201,7 +196,6 @@ public class SearchUserViewModel extends ViewModel {
             }
             built.add(new SearchUserItem(u, state, nicknameMap.get(u.getUid())));
         }
-        // Ưu tiên đưa bạn bè lên đầu danh sách kết quả
         Collections.sort(built, (a, b) -> {
             int pa = priorityOf(a.getRelationState());
             int pb = priorityOf(b.getRelationState());

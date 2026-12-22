@@ -15,12 +15,12 @@ import com.cocotalk.application.utils.Constants;
 public class AddFriendViewModel extends ViewModel {
 
     public enum RelationState {
-        NONE,               // Chưa có quan hệ -> hiện nút "Kết bạn"
-        SELF,               // Tài khoản đang đăng nhập
-        PENDING_SENT,       // Đã gửi lời mời (status = pending, senderUid = currentUid) -> Bấm để "Thu hồi / Hủy lời mời"
-        PENDING_RECEIVED,   // Đối phương đã gửi lời mời cho mình (status = pending, senderUid = targetUid) -> Bấm để "Đồng ý"
-        ACCEPTED,           // Đã là bạn bè (status = accepted)
-        BLOCKED             // Đã chặn (status = blocked)
+        NONE,
+        SELF,
+        PENDING_SENT,
+        PENDING_RECEIVED,
+        ACCEPTED,
+        BLOCKED
     }
 
     private final AuthRepo authRepo = new AuthRepo();
@@ -116,7 +116,6 @@ public class AddFriendViewModel extends ViewModel {
             return RelationState.BLOCKED;
         }
         if (Constants.FRIEND_STATUS_PENDING.equals(status)) {
-            // Nếu senderUid là currentUid hoặc senderUid trống nhưng ở phía người gửi
             if (currentUid.equals(relation.getSenderUid())) {
                 return RelationState.PENDING_SENT;
             } else {
@@ -126,11 +125,6 @@ public class AddFriendViewModel extends ViewModel {
         return RelationState.NONE;
     }
 
-    /**
-     * - NONE: Gửi lời mời kết bạn 2 chiều
-     * - PENDING_SENT: Tự hủy / thu hồi lời mời kết bạn đã gửi xóa 2 chiều
-     * - PENDING_RECEIVED: Chấp nhận lời mời kết bạn cập nhật 2 chiều sang trạng thái accepted
-     */
     public void onPrimaryActionClicked(int sentMsgResId, int canceledMsgResId, int acceptedMsgResId) {
         User target = foundUser.getValue();
         String currentUid = authRepo.getCurrentUid();
@@ -156,7 +150,6 @@ public class AddFriendViewModel extends ViewModel {
                 }
             });
         } else if (currentState == RelationState.PENDING_SENT) {
-            // Người gửi tự hủy lời mời kết bạn đã gửi
             isLoading.setValue(true);
             friendRepo.declineOrCancelFriendRequest(currentUid, target.getUid(), new FriendRepo.CompleteCallback() {
                 @Override
@@ -173,7 +166,6 @@ public class AddFriendViewModel extends ViewModel {
                 }
             });
         } else if (currentState == RelationState.PENDING_RECEIVED) {
-            // Đối phương đã gửi lời mời -> bấm Đồng ý kết bạn
             isLoading.setValue(true);
             friendRepo.acceptFriendRequest(currentUid, target.getUid(), new FriendRepo.CompleteCallback() {
                 @Override

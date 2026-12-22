@@ -31,7 +31,6 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
 
-    // Android 13+: phải xin quyền mới hiện được thông báo tin nhắn
     private final ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> { });
 
@@ -57,7 +56,6 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        // Gắn badge đỏ số lời mời kết bạn mới lên tab Danh bạ
         FriendNotifier.get(this).getPendingIncomingCount().observe(this, count -> {
             if (count != null && count > 0) {
                 BadgeDrawable badge = binding.bottomNavigation.getOrCreateBadge(R.id.nav_contacts);

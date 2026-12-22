@@ -40,7 +40,6 @@ public class AuthRepo {
         this.firebaseAuth = FirebaseAuth.getInstance();
     }
 
-    // Liên kết mật khẩu cùng UID trên Firebase
     public static String phoneToSyntheticEmail(@NonNull String normalizedPhone) {
         String digits = normalizedPhone.replaceAll("[^0-9]", "");
         return digits + SYNTHETIC_EMAIL_DOMAIN;
@@ -91,8 +90,6 @@ public class AuthRepo {
                 });
     }
 
-     //Đăng nhập bằng SĐT và nhập mật khẩu.
-
     public void signInWithPhonePassword(@NonNull String normalizedPhone,
                                         @NonNull String password,
                                         @NonNull AuthCallback callback) {
@@ -110,7 +107,6 @@ public class AuthRepo {
                 });
     }
 
-    // Quên mật khẩu và reset mật khẩu.
     public void setOrUpdatePassword(@NonNull String normalizedPhone,
                                     @NonNull String newPassword,
                                     @NonNull CompleteCallback callback) {
@@ -194,9 +190,6 @@ public class AuthRepo {
         return false;
     }
 
-    /**
-     * Kiểm tra trước khi gửi OTP xem SĐT đã từng liên kết mật khẩu trên Firebase Auth chưa.
-     */
     @SuppressWarnings("deprecation")
     public void checkPhonePasswordExists(@NonNull String normalizedPhone, @NonNull ExistsCallback callback) {
         String email = phoneToSyntheticEmail(normalizedPhone);

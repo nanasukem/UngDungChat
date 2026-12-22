@@ -76,7 +76,6 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onRestart() {
         super.onRestart();
-        // Khi quay lại từ OtpActivity (bấm "Đổi số điện thoại khác"), hủy mọi trạng thái chờ OTP cũ
         if (viewModel != null) {
             viewModel.cancelPendingOtp();
         }
@@ -85,13 +84,10 @@ public class LoginActivity extends AppCompatActivity {
     private void setupListeners() {
         binding.btnLanguage.setOnClickListener(v -> showLanguagePicker());
 
-        // Bấm "Đăng nhập" → nhập SĐT + mật khẩu
         binding.btnWelcomeLogin.setOnClickListener(v -> showInputStep(MODE_LOGIN, true));
 
-        // Bấm "Tạo tài khoản mới" → nhập SĐT → gửi OTP → đặt mật khẩu
         binding.btnWelcomeRegister.setOnClickListener(v -> showInputStep(MODE_REGISTER, true));
 
-        // Bấm "Quên mật khẩu?" → nhập SĐT → gửi OTP → tạo mật khẩu mới
         binding.btnForgotPassword.setOnClickListener(v -> showInputStep(MODE_FORGOT_PASSWORD, true));
 
         binding.toolbarPhone.setNavigationOnClickListener(v -> navigateBackFromInputStep());
@@ -240,10 +236,8 @@ public class LoginActivity extends AppCompatActivity {
             binding.tilPassword.setError(null);
             viewModel.loginWithPassword(currentNormalizedPhone, password);
         } else if (currentMode == MODE_REGISTER) {
-            // Kiểm tra SĐT đã đăng ký trước khi gửi OTP
             viewModel.sendOtpForRegister(currentNormalizedPhone, this);
         } else {
-            // MODE_FORGOT_PASSWORD → kiểm tra SĐT đã đăng ký trước khi gửi OTP
             viewModel.sendOtpForForgotPassword(currentNormalizedPhone, this);
         }
     }
@@ -303,7 +297,6 @@ public class LoginActivity extends AppCompatActivity {
             }
         });
 
-        // Trường hợp Firebase tự động xác thực OTP ngay trên máy
         viewModel.getOtpVerifiedUser().observe(this, user -> {
             if (user == null) return;
             viewModel.clearOtpVerifiedUser();
@@ -315,7 +308,6 @@ public class LoginActivity extends AppCompatActivity {
             finish();
         });
 
-        // Sau khi đăng nhập bằng SĐT + Mật khẩu thành công
         viewModel.getHasExistingProfile().observe(this, hasProfile -> {
             if (hasProfile == null) return;
             Intent intent = new Intent(this, hasProfile ? MainActivity.class : CreateProfileActivity.class);

@@ -35,16 +35,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Thông báo tin nhắn mới khi app đang mở hoặc đang chạy nền (tiến trình app còn sống).
- *
- * Cách làm (không cần server): lắng nghe realtime các cuộc trò chuyện có mình tham gia.
- * Khi lastMessageTime của một cuộc trò chuyện tăng lên, tin cuối do người khác gửi và mình
- * chưa đọc → hiện thông báo. Không hiện cho cuộc trò chuyện đang mở trên màn hình.
- *
- * Giới hạn: khi app bị vuốt tắt hẳn (tiến trình bị hủy) thì listener cũng dừng. Muốn nhận
- * thông báo cả lúc đó phải có server gửi FCM (Cloud Function) → xem CocoTalkMessagingService.
- */
 public final class MessageNotifier {
 
     public static final String CHANNEL_ID = Constants.NOTIFICATION_CHANNEL_MESSAGES;
@@ -57,11 +47,9 @@ public final class MessageNotifier {
     private final Context appContext;
     private final UserRepo userRepo = new UserRepo();
     private final Map<String, String> nameCache = new HashMap<>();
-    /** conversationId → lastMessageTime đã biết (để chỉ báo tin MỚI). */
     private final Map<String, Long> lastSeenTime = new HashMap<>();
     private ListenerRegistration registration;
     private String myUid;
-    /** false cho tới khi nhận xong lần dữ liệu đầu tiên (các tin cũ lúc mở app không được báo). */
     private boolean initialLoaded;
 
     private MessageNotifier(@NonNull Context context) {
@@ -74,7 +62,6 @@ public final class MessageNotifier {
         return instance;
     }
 
-    /** ChatActivity gọi trong onResume (id) / onPause (null). */
     public static void setActiveConversation(@Nullable String conversationId) {
         activeConversationId = conversationId;
     }
@@ -84,13 +71,11 @@ public final class MessageNotifier {
         return activeConversationId;
     }
 
-    /** Xóa thông báo của một cuộc trò chuyện (khi mở cuộc trò chuyện đó). */
     public static void cancel(@NonNull Context context, @Nullable String conversationId) {
         if (conversationId == null) return;
         NotificationManagerCompat.from(context).cancel(conversationId, 0);
     }
 
-    /** Tạo kênh thông báo "Tin nhắn" (Android 8+). Gọi một lần khi app khởi động. */
     public static void createChannel(@NonNull Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
@@ -101,9 +86,6 @@ public final class MessageNotifier {
         if (nm != null) nm.createNotificationChannel(channel);
     }
 
-    // ===================== LẮNG NGHE =====================
-
-    /** Bắt đầu lắng nghe cho tài khoản đang đăng nhập (gọi lại nhiều lần không sao). */
     public synchronized void start(@NonNull String uid) {
         if (registration != null && uid.equals(myUid)) return;
         stop();
@@ -132,24 +114,22 @@ public final class MessageNotifier {
     }
 
     private void handle(@NonNull DocumentSnapshot doc) {
-        if (doc.getMetadata().hasPendingWrites()) return; // thay đổi do chính máy mình ghi
+        if (doc.getMetadata().hasPendingWrites()) return;
         Conversation c = ChatRepo.parseConversation(doc);
         long time = c.getLastMessageTime();
         Long known = lastSeenTime.put(c.getId(), time);
-        // Lúc mở app → chỉ ghi nhớ, không báo tin cũ. Sau đó, cuộc trò chuyện mới xuất hiện
-        // (VD ai đó nhắn mình lần đầu / thêm mình vào nhóm) thì vẫn báo.
         if (known == null && !initialLoaded) return;
         if (known != null && time <= known) return;
 
         String sender = c.getLastSenderId();
-        if (sender == null || sender.isEmpty() || sender.equals(myUid)) return; // tin của mình / tin hệ thống
+        if (sender == null || sender.isEmpty() || sender.equals(myUid)) return;
         Integer unread = c.getUnreadCount() != null ? c.getUnreadCount().get(myUid) : null;
-        if (unread == null || unread <= 0) return; // đã đọc trên máy khác
-        if (c.getId().equals(activeConversationId)) return; // đang mở cuộc trò chuyện này
+        if (unread == null || unread <= 0) return;
+        if (c.getId().equals(activeConversationId)) return;
 
         boolean group = Constants.CONVERSATION_TYPE_GROUP.equals(c.getType());
-        String body = MessageText.conversationPreview(appContext, c); // theo ngôn ngữ máy nhận
-        String senderNick = c.nicknameOf(sender); // biệt danh trong cuộc trò chuyện này (nếu có)
+        String body = MessageText.conversationPreview(appContext, c);
+        String senderNick = c.nicknameOf(sender);
         withName(sender, realName -> {
             String senderName = senderNick != null ? senderNick : realName;
             String title;
@@ -192,13 +172,6 @@ public final class MessageNotifier {
         });
     }
 
-    // ===================== HIỆN THÔNG BÁO =====================
-
-    /**
-     * Hiện (hoặc cập nhật) thông báo của một cuộc trò chuyện. Mỗi cuộc trò chuyện một thông báo
-     * (tag = conversationId), tin mới thay thế tin cũ. Bấm vào → mở đúng màn hình Chat.
-     * Dùng chung cho listener ở trên và cho FCM (CocoTalkMessagingService).
-     */
     public static void show(@NonNull Context context,
                             @NonNull String conversationId,
                             @Nullable String type,
@@ -208,7 +181,7 @@ public final class MessageNotifier {
                             @NonNull String text,
                             int unread) {
         if (conversationId.equals(activeConversationId)) return;
-        // Android 13+: chưa được cấp quyền thông báo thì bỏ qua
+        if (com.cocotalk.application.utils.MuteHelper.isMuted(context, conversationId)) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -224,7 +197,6 @@ public final class MessageNotifier {
         chat.putExtra(ChatActivity.EXTRA_OTHER_UID, otherUid);
         chat.putExtra(ChatActivity.EXTRA_TITLE, title);
 
-        // Bấm Back từ màn hình Chat sẽ về màn hình chính thay vì thoát app
         PendingIntent pending = TaskStackBuilder.create(context)
                 .addNextIntent(new Intent(context, MainActivity.class))
                 .addNextIntent(chat)
@@ -246,7 +218,6 @@ public final class MessageNotifier {
         try {
             NotificationManagerCompat.from(context).notify(conversationId, 0, builder.build());
         } catch (SecurityException ignored) {
-            // người dùng vừa tắt quyền thông báo
         }
     }
 }

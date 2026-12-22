@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tạo nhóm / Thêm thành viên: ảnh nhóm + tên nhóm (chỉ khi tạo mới) + chọn bạn bè bằng checkbox -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -21,7 +20,6 @@
         app:titleTextAppearance="?attr/textAppearanceTitleMedium"
         app:titleTextColor="?attr/colorOnPrimary" />
 
-    <!-- Ảnh nhóm (không bắt buộc): bấm để chọn ảnh, bấm lại để đổi / gỡ -->
     <FrameLayout
         android:id="@+id/avatarPicker"
         android:layout_width="80dp"

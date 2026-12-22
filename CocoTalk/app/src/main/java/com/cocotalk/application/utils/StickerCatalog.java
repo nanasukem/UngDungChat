@@ -12,13 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Bộ sticker có sẵn trong app (hình vector tự vẽ trong res/drawable/sticker_*.xml).
- *
- * Cách hoạt động: khi gửi sticker, Firestore chỉ lưu tin type = "sticker" và stickerId (VD "coco_love"),
- * không upload ảnh. Máy người nhận tra stickerId trong bảng này để vẽ hình từ bản có sẵn trong app.
- * Muốn thêm sticker: thêm file drawable rồi thêm một dòng vào STICKERS (không đổi id cũ).
- */
 public final class StickerCatalog {
 
     private static final Map<String, Integer> STICKERS = new LinkedHashMap<>();
@@ -40,13 +33,11 @@ public final class StickerCatalog {
 
     private StickerCatalog() { }
 
-    /** Danh sách id theo thứ tự hiện trong bảng chọn sticker. */
     @NonNull
     public static List<String> ids() {
         return Collections.unmodifiableList(new ArrayList<>(STICKERS.keySet()));
     }
 
-    /** Hình của sticker; 0 nếu không có (VD bản app cũ chưa có sticker mới). */
     @DrawableRes
     public static int drawableFor(@Nullable String stickerId) {
         if (stickerId == null) return 0;

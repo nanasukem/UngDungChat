@@ -25,9 +25,6 @@ import com.cocotalk.application.utils.LocaleHelper;
 
 import java.util.List;
 
-/**
- * Màn hình Tìm kiếm người dùng theo tên hoặc số điện thoại (Người 1 – Tuần 4).
- */
 public class SearchUserActivity extends AppCompatActivity {
 
     private static final long SEARCH_DEBOUNCE_MS = 300L;
@@ -64,7 +61,6 @@ public class SearchUserActivity extends AppCompatActivity {
             viewModel.startListeningRelations(myUid);
         }
 
-        // Khôi phục từ khóa sau khi xoay màn hình hoặc tự động mở bàn phím lúc mới vào
         String savedQuery = viewModel.getCurrentQuery().getValue();
         if (savedQuery != null && !savedQuery.isEmpty()) {
             binding.edtSearch.setText(savedQuery);

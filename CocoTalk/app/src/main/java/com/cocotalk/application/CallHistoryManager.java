@@ -23,7 +23,6 @@ public final class CallHistoryManager {
     private CallHistoryManager() {
     }
 
-    // Bắt đầu theo dõi cuộc gọi đi
     public static synchronized void startOutgoing(
             String caller,
             String callee,
@@ -48,7 +47,6 @@ public final class CallHistoryManager {
         active = true;
     }
 
-    // Người nhận đã chấp nhận cuộc gọi
     public static synchronized void accepted(
             String id
     ) {
@@ -70,7 +68,6 @@ public final class CallHistoryManager {
         }
     }
 
-    // Kết thúc cuộc gọi đã được chấp nhận
     public static synchronized void ended() {
 
         if (!active || acceptedAt == 0L) {
@@ -80,7 +77,6 @@ public final class CallHistoryManager {
         finish(Constants.CALL_STATUS_ENDED);
     }
 
-    // Cuộc gọi nhỡ
     public static synchronized void missed() {
 
         if (active && acceptedAt == 0L) {
@@ -89,7 +85,6 @@ public final class CallHistoryManager {
         }
     }
 
-    // Người nhận từ chối
     public static synchronized void declined() {
 
         if (active && acceptedAt == 0L) {
@@ -98,7 +93,6 @@ public final class CallHistoryManager {
         }
     }
 
-    // Người gọi chủ động hủy
     public static synchronized void cancelled() {
 
         if (active && acceptedAt == 0L) {
@@ -140,7 +134,6 @@ public final class CallHistoryManager {
 
         message.setType(Constants.MSG_TYPE_CALL);
 
-        // Tương thích phiên bản Message cũ
         message.setText(callType);
 
         message.setCallType(callType);
@@ -162,7 +155,6 @@ public final class CallHistoryManager {
         String sender = callerId;
         String receiver = calleeId;
 
-        // Reset trước khi ghi để hạn chế callback ghi trùng
         reset();
 
         String preview =

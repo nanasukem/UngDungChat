@@ -3,7 +3,7 @@ package com.cocotalk.application.data.model;
 public class FriendRequest {
     private String friendUid;
     private String senderUid;
-    private String status;    // pending / accepted / blocked
+    private String status;
     private String nickname;
     private long createdAt;
 

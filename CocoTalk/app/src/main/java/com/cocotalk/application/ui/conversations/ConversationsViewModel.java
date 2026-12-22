@@ -23,10 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Giữ danh sách cuộc trò chuyện và thông tin người dùng liên quan.
- * Dữ liệu nằm trong ViewModel nên khi xoay màn hình không phải tải lại.
- */
 public class ConversationsViewModel extends ViewModel {
     private final ChatRepo chatRepo = new ChatRepo();
     private final UserRepo userRepo = new UserRepo();
@@ -35,12 +31,9 @@ public class ConversationsViewModel extends ViewModel {
     private final MutableLiveData<List<Conversation>> conversations = new MutableLiveData<>();
     private final MutableLiveData<Map<String, User>> users = new MutableLiveData<>(new HashMap<>());
     private final MutableLiveData<String> error = new MutableLiveData<>();
-    /** Thẻ phân loại của mình (users/{uid}/labels). */
     private final MutableLiveData<List<ConversationLabel>> labels = new MutableLiveData<>(new ArrayList<>());
-    /** uid bạn bè; null = chưa tải xong (khi đó chưa xác định được "người lạ"). */
     private final MutableLiveData<Set<String>> friendUids = new MutableLiveData<>();
 
-    // Bộ lọc đang chọn – giữ trong ViewModel để xoay màn hình không bị mất
     private boolean filterUnreadOnly;
     private final Set<String> filterLabelIds = new HashSet<>();
     private boolean filterStrangers;
@@ -89,7 +82,6 @@ public class ConversationsViewModel extends ViewModel {
         labelsRegistration = labelRepo.listenLabels(uid, new LabelRepo.LabelsCallback() {
             @Override
             public void onResult(@NonNull List<ConversationLabel> list) {
-                // Thẻ vừa bị xóa thì bỏ khỏi bộ lọc
                 Set<String> ids = new HashSet<>();
                 for (ConversationLabel l : list) ids.add(l.getId());
                 filterLabelIds.retainAll(ids);
@@ -127,10 +119,8 @@ public class ConversationsViewModel extends ViewModel {
         });
     }
 
-    /** Lấy tên / avatar của người kia (chat 1-1) hoặc người gửi tin cuối (nhóm) – chỉ tải những người chưa có. */
     private void loadMissingUsers(@NonNull List<Conversation> list) {
         for (Conversation c : list) {
-            // Nhóm: tải người gửi tin cuối để hiện "Tên: nội dung"; 1-1: tải người kia
             String other = Constants.CONVERSATION_TYPE_GROUP.equals(c.getType())
                     ? c.getLastSenderId()
                     : otherMember(c, myUid);

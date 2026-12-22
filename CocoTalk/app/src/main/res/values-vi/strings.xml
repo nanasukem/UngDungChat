@@ -85,7 +85,6 @@
     <string name="profile_btn_logout">Đăng xuất</string>
     <string name="cd_back">Quay lại</string>
 
-    <!-- Chat -->
     <string name="chat_input_hint">Nhập tin nhắn…</string>
     <string name="chat_empty">Chưa có tin nhắn.\nGửi lời chào nhé!</string>
     <string name="cd_send">Gửi</string>
@@ -119,7 +118,6 @@
     <string name="status_last_seen">Hoạt động %1$s</string>
     <string name="unknown_user">Người dùng CocoTalk</string>
 
-    <!-- Trang cá nhân & Danh bạ -->
     <string name="btn_cancel">Hủy</string>
     <string name="contacts_action_unfriend">Hủy kết bạn</string>
     <string name="contacts_unfriend_confirm_title">Hủy kết bạn</string>
@@ -147,7 +145,6 @@
     <string name="profile_action_avatar">Đổi ảnh</string>
     <string name="profile_status_label">Trạng thái</string>
 
-    <!-- Luồng mật khẩu & Quên mật khẩu -->
     <string name="auth_hint_password">Mật khẩu</string>
     <string name="auth_hint_new_password">Mật khẩu mới (tối thiểu 6 ký tự)</string>
     <string name="auth_hint_confirm_password">Nhập lại mật khẩu</string>
@@ -174,7 +171,6 @@
     <string name="msg_password_created">Tạo mật khẩu thành công</string>
     <string name="msg_password_reset_success">Đặt lại mật khẩu thành công</string>
 
-    <!-- Chat nhóm -->
     <string name="group_create_title">Tạo nhóm mới</string>
     <string name="group_add_title">Thêm thành viên</string>
     <string name="group_name_hint">Tên nhóm</string>
@@ -209,7 +205,6 @@
     <string name="action_save">Lưu</string>
     <string name="action_remove">Xóa</string>
     <string name="action_leave">Rời nhóm</string>
-    <!-- Thu hồi, ghim, sticker, thông báo -->
     <string name="preview_sticker">[Sticker]</string>
     <string name="cd_sticker">Sticker</string>
     <string name="cd_sticker_panel">Sticker</string>
@@ -227,7 +222,6 @@
     <string name="action_unpin_conversation">Bỏ ghim cuộc trò chuyện</string>
     <string name="notification_channel_messages">Tin nhắn</string>
     <string name="notification_channel_messages_desc">Thông báo khi có tin nhắn mới</string>
-    <!-- Thẻ phân loại & bộ lọc cuộc trò chuyện -->
     <string name="action_filter">Lọc</string>
     <string name="filter_by_status">Theo trạng thái</string>
     <string name="filter_all">Tất cả</string>
@@ -255,7 +249,6 @@
     <plurals name="label_conversation_count">
         <item quantity="other">%1$d cuộc trò chuyện</item>
     </plurals>
-    <!-- Đa phương tiện, cuộc gọi, tải file (chuyển từ chuỗi viết cứng) -->
     <string name="cd_image">Hình ảnh</string>
     <string name="cd_video">Video</string>
     <string name="cd_fullscreen_image">Ảnh toàn màn hình</string>
@@ -282,6 +275,29 @@
     <string name="attach_option_image">Hình ảnh</string>
     <string name="attach_option_video">Video</string>
     <string name="attach_option_file">File đính kèm</string>
+    <string name="attach_option_voice">Tin nhắn thoại</string>
+    <string name="attach_option_location">Vị trí</string>
+    <string name="voice_message_title">Tin nhắn thoại</string>
+    <string name="voice_play">Phát</string>
+    <string name="voice_pause">Dừng</string>
+    <string name="voice_play_failed">Không phát được tin nhắn thoại này</string>
+    <string name="voice_permission_denied">Cần cấp quyền micro để ghi âm tin nhắn thoại</string>
+    <string name="voice_record_failed">Không bắt đầu ghi âm được</string>
+    <string name="voice_recording_title">Đang ghi âm…</string>
+    <string name="voice_recording_time">Đang ghi %1$s (tối đa 5 phút)</string>
+    <string name="voice_send">Gửi</string>
+    <string name="voice_too_short">Đoạn ghi âm quá ngắn</string>
+    <string name="voice_sending">Đang gửi tin nhắn thoại…</string>
+    <string name="location_title">Vị trí</string>
+    <string name="location_open_map">Mở bản đồ</string>
+    <string name="location_no_map_app">Không có ứng dụng bản đồ</string>
+    <string name="location_permission_denied">Cần cấp quyền vị trí để chia sẻ vị trí</string>
+    <string name="location_failed">Không lấy được vị trí. Hãy bật GPS hoặc thử lại ở nơi thoáng</string>
+    <string name="location_disabled">Định vị đang tắt. Hãy bật định vị để chia sẻ vị trí.</string>
+    <string name="location_open_settings">Mở cài đặt</string>
+    <string name="location_finding">Đang tìm vị trí của bạn…</string>
+    <string name="location_send_title">Gửi vị trí hiện tại?</string>
+    <string name="location_send">Gửi</string>
     <string name="upload_in_progress">Đang tải lên: %1$s</string>
     <string name="upload_done">Đã tải lên: %1$s</string>
     <string name="upload_failed">Tải lên thất bại: %1$s</string>
@@ -297,7 +313,6 @@
     <string name="file_action_open_downloads">Mở danh sách file đã tải</string>
     <string name="file_no_app_to_open">Không có ứng dụng mở đường dẫn này</string>
     <string name="file_open_download_notification">Hãy mở thông báo tải xuống</string>
-    <!-- Ngôn ngữ + tin hệ thống của nhóm (dựng theo ngôn ngữ người xem) -->
     <string name="lang_system">Theo hệ thống</string>
     <string name="sys_group_created">%1$s đã tạo nhóm \"%2$s\"</string>
     <string name="sys_group_added">%1$s đã thêm %2$s vào nhóm</string>
@@ -306,7 +321,6 @@
     <string name="sys_group_renamed">%1$s đã đổi tên nhóm thành \"%2$s\"</string>
     <string name="sys_someone">Một thành viên</string>
     <string name="names_and">%1$s và %2$s</string>
-    <!-- Ảnh nhóm + biệt danh -->
     <string name="group_photo_title">Ảnh nhóm</string>
     <string name="group_photo_add">Thêm ảnh nhóm</string>
     <string name="group_photo_change">Đổi ảnh nhóm</string>
@@ -328,7 +342,6 @@
     <string name="sys_nickname_cleared">%1$s đã gỡ biệt danh của %2$s</string>
     <string name="sys_nickname_cleared_self">%1$s đã gỡ biệt danh của mình</string>
 
-    <!-- Tìm kiếm người dùng & Màn hình Cài đặt -->
     <string name="search_user_title">Tìm kiếm người dùng</string>
     <string name="search_user_hint">Tìm theo tên hoặc số điện thoại…</string>
     <string name="search_user_prompt">Nhập tên hiển thị hoặc số điện thoại để tìm người dùng trên CocoTalk</string>
@@ -359,7 +372,6 @@
     <string name="msg_language_updated">Đã cập nhật ngôn ngữ</string>
     <string name="action_ok">Đóng</string>
 
-    <!-- Tên gợi nhớ, Chặn người dùng, Chế độ tối -->
     <string name="contacts_action_set_nickname">Đặt tên gợi nhớ</string>
     <string name="contacts_nickname_dialog_title">Tên gợi nhớ</string>
     <string name="contacts_nickname_dialog_msg">Tên gợi nhớ chỉ hiển thị riêng với bạn trong danh bạ.</string>
@@ -410,7 +422,6 @@
     <string name="chat_blocked_by_other">Bạn không thể nhắn tin hoặc gọi điện vì đã bị người dùng này chặn.</string>
     <string name="chat_user_deleted">Tài khoản này đã bị xóa. Bạn không thể tiếp tục nhắn tin hoặc gọi điện.</string>
 
-    <!-- Khóa ứng dụng bằng mã PIN -->
     <string name="settings_app_lock">Khóa ứng dụng (Mã PIN)</string>
     <string name="settings_app_lock_desc">Bảo vệ CocoTalk bằng mã PIN 4 chữ số</string>
     <string name="pin_lock_title">Khóa ứng dụng</string>
@@ -457,7 +468,6 @@
     <string name="notif_friend_request_title">Lời mời kết bạn mới</string>
     <string name="notif_friend_request_body">%1$s đã gửi lời mời kết bạn đến bạn</string>
 
-    <!-- Xóa / khôi phục & Ẩn cuộc trò chuyện bằng mã PIN -->
     <string name="action_delete_conversation">Xóa cuộc trò chuyện</string>
     <string name="delete_conversation_title">Xóa cuộc trò chuyện?</string>
     <string name="delete_conversation_confirm_msg">Xóa toàn bộ lịch sử trò chuyện với %1$s?</string>
@@ -479,7 +489,6 @@
     <string name="msg_conversation_hidden">Đã ẩn cuộc trò chuyện. Vào thanh tìm kiếm nhập tên hoặc mã PIN để mở lại.</string>
     <string name="msg_conversation_unhidden">Đã bỏ ẩn cuộc trò chuyện</string>
 
-    <!-- Banner chưa là bạn bè trong màn hình Chat -->
     <string name="chat_not_friends_banner">Bạn và người dùng này không phải bạn bè</string>
     <string name="chat_friend_request_sent_banner">Đã gửi lời mời kết bạn. Đang chờ phản hồi</string>
     <string name="chat_friend_request_received_banner">Người dùng này đã gửi lời mời kết bạn cho bạn</string>
@@ -492,4 +501,89 @@
     <string name="msg_cover_uploading">Đang tải ảnh bìa lên…</string>
     <string name="msg_cover_updated">Đã cập nhật ảnh bìa</string>
     <string name="msg_cover_removed">Đã gỡ ảnh bìa</string>
+    <string name="chat_info_title">Thông tin</string>
+    <string name="chat_info_edit_nickname">Đổi biệt danh</string>
+    <string name="chat_info_view_profile">Xem trang cá nhân</string>
+    <string name="chat_info_search">Tìm tin nhắn</string>
+    <string name="chat_info_mute">Tắt thông báo</string>
+    <string name="chat_info_unmute">Bật thông báo</string>
+    <string name="chat_info_media">Ảnh, file, link</string>
+    <string name="chat_info_media_all">Xem tất cả</string>
+    <string name="chat_info_media_empty">Chưa có ảnh, file hay link nào được chia sẻ</string>
+    <string name="chat_info_media_summary">%1$d file · %2$d link</string>
+    <string name="chat_info_loading">Đang tải…</string>
+    <string name="chat_info_common_groups">Nhóm chung (%1$d)</string>
+    <string name="chat_info_common_groups_loading">Nhóm chung</string>
+    <string name="chat_info_common_groups_empty">Hai bạn chưa có nhóm chung nào</string>
+    <string name="chat_info_add_to_group">Thêm %1$s vào nhóm</string>
+    <string name="chat_info_create_group_with">Tạo nhóm mới với %1$s</string>
+    <string name="chat_info_add_to_group_confirm">Thêm %1$s vào nhóm \"%2$s\"?</string>
+    <string name="chat_info_added_to_group">Đã thêm %1$s vào nhóm %2$s</string>
+    <string name="chat_info_notifications">Thông báo</string>
+    <string name="chat_info_notif_on">Đang bật</string>
+    <string name="chat_info_notif_off_until">Đã tắt đến %1$s</string>
+    <string name="chat_info_notif_off_forever">Đã tắt cho đến khi bật lại</string>
+    <string name="mute_title">Tắt thông báo cuộc trò chuyện</string>
+    <string name="mute_1h">Trong 1 giờ</string>
+    <string name="mute_4h">Trong 4 giờ</string>
+    <string name="mute_until_8am">Đến 8 giờ sáng</string>
+    <string name="mute_forever">Cho đến khi được mở lại</string>
+    <string name="msg_muted">Đã tắt thông báo</string>
+    <string name="msg_unmuted">Đã bật thông báo</string>
+    <string name="chat_info_sort">Sắp xếp và phân loại</string>
+    <string name="chat_info_sort_pinned">Đã ghim</string>
+    <string name="chat_info_labels_none">Chưa gắn thẻ phân loại</string>
+    <string name="chat_info_need_message">Hãy gửi tin nhắn đầu tiên trước khi ghim cuộc trò chuyện</string>
+    <string name="chat_info_block">Quản lý chặn</string>
+    <string name="chat_info_block_on">Bạn đã chặn người này</string>
+    <string name="chat_info_block_messages">Chặn tin nhắn và cuộc gọi</string>
+    <string name="chat_info_delete">Xóa trò chuyện</string>
+    <string name="shared_tab_media">Ảnh/Video</string>
+    <string name="shared_tab_files">File</string>
+    <string name="shared_tab_links">Link</string>
+    <string name="shared_empty_media">Chưa có ảnh hay video nào</string>
+    <string name="shared_empty_files">Chưa có file nào</string>
+    <string name="shared_empty_links">Chưa có link nào</string>
+    <string name="shared_link_open_failed">Không có ứng dụng nào mở được link này</string>
+    <string name="cd_chat_info">Thông tin cuộc trò chuyện</string>
+    <string name="chat_search_hint">Tìm tin nhắn trong cuộc trò chuyện</string>
+    <string name="chat_search_count">%1$d/%2$d</string>
+    <string name="chat_search_no_result">Không có kết quả</string>
+    <string name="cd_search_prev">Kết quả cũ hơn</string>
+    <string name="cd_search_next">Kết quả mới hơn</string>
+    <string name="cd_search_close">Đóng tìm kiếm</string>
+    <string name="profile_send_message">Nhắn tin</string>
+    <string name="profile_section_info">Thông tin cá nhân</string>
+    <string name="profile_relation_label">Quan hệ</string>
+    <string name="profile_relation_friends">Bạn bè</string>
+    <string name="profile_relation_none">Chưa kết bạn</string>
+    <string name="profile_relation_sent">Đã gửi lời mời</string>
+    <string name="profile_relation_received">Đã gửi lời mời cho bạn</string>
+    <string name="profile_friend_add">Kết bạn</string>
+    <string name="profile_friends">Bạn bè</string>
+    <string name="profile_unfriend_confirm">Hủy kết bạn với %1$s?</string>
+    <string name="profile_unfriend">Hủy kết bạn</string>
+    <string name="profile_unfriended">Đã hủy kết bạn</string>
+    <string name="profile_no_bio">Chưa có lời giới thiệu</string>
+    <string name="profile_user_unavailable">Tài khoản này không còn tồn tại</string>
+    <string name="group_manage">Quản lý nhóm</string>
+    <string name="group_members_row">Thành viên (%1$d)</string>
+    <string name="group_pinned_board">Bảng tin nhóm</string>
+    <string name="group_pinned_count">%1$d tin đã ghim</string>
+    <string name="group_pinned_empty">Chưa có tin nhắn nào được ghim</string>
+    <string name="group_nicknames">Điều chỉnh biệt danh</string>
+    <string name="pinned_limit_choose">Chỉ ghim được tối đa %1$d tin. Chọn tin muốn bỏ ghim</string>
+    <string name="pinned_replaced">Đã thay tin ghim</string>
+    <string name="pinned_sender_you">Bạn</string>
+    <string name="cd_pinned_expand">Xem tất cả tin đã ghim</string>
+    <string name="pinned_conv_limit_choose">Chỉ ghim được tối đa %1$d cuộc trò chuyện. Chọn cuộc muốn bỏ ghim</string>
+    <string name="pinned_conv_replaced">Đã thay cuộc trò chuyện được ghim</string>
+    <string name="cd_conversation_more">Tùy chọn cuộc trò chuyện</string>
+    <string name="menu_pin_conversation">Ghim hội thoại</string>
+    <string name="menu_unpin_conversation">Bỏ ghim hội thoại</string>
+    <string name="menu_label">Phân loại</string>
+    <string name="menu_mark_unread">Đánh dấu chưa đọc</string>
+    <string name="menu_mark_read">Đánh dấu đã đọc</string>
+    <string name="menu_add_to_group">Thêm vào nhóm</string>
+    <string name="menu_delete_conversation">Xóa hội thoại</string>
 </resources>

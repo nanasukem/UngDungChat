@@ -53,6 +53,7 @@ import com.cocotalk.application.ZegoCallManager;
 import com.cocotalk.application.data.model.Conversation;
 import com.cocotalk.application.ui.group.GroupInfoActivity;
 import com.cocotalk.application.ui.group.NicknameDialog;
+import com.cocotalk.application.ui.profile.UserProfileActivity;
 import com.cocotalk.application.utils.PhoneUtils;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.cocotalk.application.notification.MessageNotifier;
@@ -66,7 +67,6 @@ import java.util.Map;
 import com.zegocloud.uikit.service.defines.ZegoUIKitUser;
 
 
-/** Màn hình Chat (1-1 và nhóm) – theo mockup Figma "02 – Chat". */
 public class ChatActivity extends AppCompatActivity {
 
     public static final String EXTRA_CONVERSATION_ID = "extra_conversation_id";
@@ -81,7 +81,6 @@ public class ChatActivity extends AppCompatActivity {
     private MessageAdapter adapter;
     private LinearLayoutManager layoutManager;
     private String title;
-    /** Chat 1-1: uid người kia, tên thật (từ intent / Firestore) và biệt danh hiện tại. */
     @Nullable
     private String otherUid;
     @Nullable
@@ -114,7 +113,6 @@ public class ChatActivity extends AppCompatActivity {
                     }
             );
 
-    // Trình chọn ảnh từ thiết bị
     private final ActivityResultLauncher<String[]> imagePicker =
             registerForActivityResult(
                     new ActivityResultContracts.OpenDocument(),
@@ -125,7 +123,6 @@ public class ChatActivity extends AppCompatActivity {
                     }
             );
 
-    // Chọn video từ thiết bị
     private final ActivityResultLauncher<String[]> videoPicker =
             registerForActivityResult(
                     new ActivityResultContracts.OpenDocument(),
@@ -136,7 +133,6 @@ public class ChatActivity extends AppCompatActivity {
                     }
             );
 
-    // Chọn file từ thiết bị
     private final ActivityResultLauncher<String[]> filePicker =
             registerForActivityResult(
                     new ActivityResultContracts.OpenDocument(),
@@ -147,9 +143,6 @@ public class ChatActivity extends AppCompatActivity {
                     }
             );
 
-    /** Mở chat 1-1 với một người (VD từ màn hình Danh bạ).
-     * Cuộc trò chuyện được tạo khi gửi tin đầu tiên.
-     */
     public static void startDirect(
             @NonNull Context context,
             @NonNull String myUid,
@@ -168,7 +161,6 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    /** Mở một cuộc trò chuyện có sẵn (VD từ danh sách chat). */
     public static void start(
             @NonNull Context context,
             @NonNull String conversationId,
@@ -263,6 +255,8 @@ public class ChatActivity extends AppCompatActivity {
 
         setupStickerPanel();
 
+        setupSearchBar();
+
         viewModel = new ViewModelProvider(this)
                 .get(ChatViewModel.class);
 
@@ -296,6 +290,9 @@ public class ChatActivity extends AppCompatActivity {
                     >= oldCount - 2;
 
             adapter.submitList(list);
+
+            displayedMessages = list;
+            runSearch(false);
 
             updatePinnedBar(list);
 
@@ -371,7 +368,6 @@ public class ChatActivity extends AppCompatActivity {
 
         super.onPause();
 
-        // Rời màn hình chat → tin mới của cuộc trò chuyện này lại được hiện thông báo
         MessageNotifier.setActiveConversation(null);
 
         if (viewModel != null) {
@@ -393,6 +389,12 @@ public class ChatActivity extends AppCompatActivity {
 
         if (binding != null) {
             binding.rvMessages.removeCallbacks(typingRecheck);
+        }
+
+        finishVoiceRecording(false);
+        voiceHandler.removeCallbacksAndMessages(null);
+        if (adapter != null) {
+            adapter.releaseAudio();
         }
 
         super.onDestroy();
@@ -532,11 +534,9 @@ public class ChatActivity extends AppCompatActivity {
             }
         }
 
-        // Ẩn nút gọi thoại / gọi video khi tài khoản đã bị xóa hoặc đang bị chặn
         binding.callVoiceContainer.setVisibility(restricted ? View.GONE : View.VISIBLE);
         binding.callVideoContainer.setVisibility(restricted ? View.GONE : View.VISIBLE);
 
-        // Ẩn trạng thái online / hoạt động gần đây khi tài khoản đã xóa hoặc bị chặn
         if (otherUserDeleted || otherBlockedMe) {
             binding.viewOnline.setVisibility(View.GONE);
             binding.tvStatus.setVisibility(View.GONE);
@@ -562,14 +562,9 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
-    // ===================== ĐANG NHẬP =====================
-
     private final Runnable typingRecheck =
             this::updateTypingIndicator;
 
-    /** Hiện/ẩn bong bóng 3 chấm khi người kia đang nhập;
-     * tự kiểm tra lại để ẩn khi hết hạn.
-     */
     private void updateTypingIndicator() {
 
         if (viewModel == null || adapter == null) {
@@ -605,8 +600,6 @@ public class ChatActivity extends AppCompatActivity {
 
             adapter.setOtherTyping(typing);
 
-            // Vẽ lại tin cuối để chuyển avatar nhỏ giữa
-            // tin cuối và bong bóng đang nhập
             if (adapter.getMessageCount() > 0) {
 
                 adapter.notifyItemChanged(
@@ -636,7 +629,6 @@ public class ChatActivity extends AppCompatActivity {
 
         super.onResume();
 
-        // Đang mở cuộc trò chuyện này → không hiện thông báo cho nó, xóa thông báo cũ
         MessageNotifier.setActiveConversation(conversationId);
         MessageNotifier.cancel(this, conversationId);
 
@@ -644,8 +636,6 @@ public class ChatActivity extends AppCompatActivity {
             viewModel.markAsRead();
         }
     }
-
-    // ===================== MENU NHẤN GIỮ TIN: SAO CHÉP / GHIM / THU HỒI =====================
 
     private void showMessageActions(@NonNull Message m, boolean isMine) {
 
@@ -663,7 +653,10 @@ public class ChatActivity extends AppCompatActivity {
             labels.add(getString(m.isPinned()
                     ? R.string.action_unpin_message
                     : R.string.action_pin_message));
-            actions.add(() -> viewModel.setPinned(m, !m.isPinned()));
+            actions.add(() -> {
+                if (m.isPinned()) viewModel.setPinned(m, false);
+                else pinWithLimit(m);
+            });
         }
 
         if (!text) {
@@ -671,7 +664,6 @@ public class ChatActivity extends AppCompatActivity {
             actions.add(() -> adapter.toggleTime(m));
         }
 
-        // Chỉ thu hồi được tin của mình (tin cuộc gọi do hệ thống tạo thì không)
         if (isMine && !m.isRecalled()
                 && !Constants.MSG_TYPE_CALL.equals(m.getType())) {
             labels.add(getString(R.string.action_recall));
@@ -706,52 +698,122 @@ public class ChatActivity extends AppCompatActivity {
                 .show();
     }
 
-    // ===================== THANH TIN ĐÃ GHIM =====================
+    private static final int MAX_PINNED = 3;
 
-    /** Hiện tin được ghim gần nhất ở đầu màn hình; bấm để cuộn tới, bấm X để bỏ ghim. */
+    @NonNull
+    private List<Message> pinnedMessages(@Nullable List<Message> list) {
+        List<Message> out = new ArrayList<>();
+        if (list == null) return out;
+        for (Message m : list) {
+            if (m.isPinned() && !m.isRecalled()) out.add(m);
+        }
+        Collections.sort(out, (x, y) -> Long.compare(y.getPinnedAt(), x.getPinnedAt()));
+        return out;
+    }
+
+    private void pinWithLimit(@NonNull Message m) {
+        List<Message> pinned = pinnedMessages(displayedMessages);
+        if (pinned.size() < MAX_PINNED) {
+            viewModel.setPinned(m, true);
+            return;
+        }
+        String[] items = new String[pinned.size()];
+        for (int i = 0; i < pinned.size(); i++) {
+            Message p = pinned.get(i);
+            items[i] = pinnedSenderName(p) + ": " + ChatRepo.previewFor(this, p);
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.pinned_limit_choose, MAX_PINNED))
+                .setItems(items, (d, which) -> {
+                    viewModel.setPinned(pinned.get(which), false);
+                    viewModel.setPinned(m, true);
+                    Toast.makeText(this, R.string.pinned_replaced, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    @NonNull
+    private String pinnedSenderName(@NonNull Message m) {
+        String uid = m.getSenderId();
+        if (uid == null || uid.isEmpty()) return getString(R.string.unknown_user);
+        if (viewModel != null && uid.equals(viewModel.getMyUid())) return getString(R.string.pinned_sender_you);
+        String nick = nicknameOf(uid);
+        if (nick != null) return nick;
+        if (viewModel != null && viewModel.isGroup()) {
+            Map<String, User> users = viewModel.getMemberUsers().getValue();
+            User u = users != null ? users.get(uid) : null;
+            if (u != null && u.getDisplayName() != null && !u.getDisplayName().trim().isEmpty()) {
+                return u.getDisplayName().trim();
+            }
+            return getString(R.string.unknown_user);
+        }
+        if (otherRealName != null) return otherRealName;
+        return title != null ? title : getString(R.string.unknown_user);
+    }
+
+    private void scrollToMessage(@NonNull Message m) {
+        int pos = adapter.positionOf(m.getMessageId());
+        if (pos >= 0) {
+            layoutManager.scrollToPositionWithOffset(pos, binding.rvMessages.getHeight() / 3);
+        }
+    }
+
+    private void setPinnedListExpanded(boolean expanded) {
+        binding.pinnedList.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        binding.imgPinnedExpand.setRotation(expanded ? 180f : 0f);
+        binding.btnUnpin.setVisibility(expanded ? View.GONE : View.VISIBLE);
+    }
+
     private void updatePinnedBar(@Nullable List<Message> list) {
 
-        Message pinned = null;
+        List<Message> pinned = pinnedMessages(list);
+        if (pinned.size() > MAX_PINNED) pinned = new ArrayList<>(pinned.subList(0, MAX_PINNED));
 
-        if (list != null) {
-            for (int i = list.size() - 1; i >= 0; i--) {
-                Message m = list.get(i);
-                if (m.isPinned() && !m.isRecalled()) {
-                    pinned = m;
-                    break;
-                }
-            }
-        }
-
-        if (pinned == null) {
+        if (pinned.isEmpty()) {
             binding.pinnedBar.setVisibility(View.GONE);
+            setPinnedListExpanded(false);
             return;
         }
 
-        int count = 0;
-        for (Message m : list) {
-            if (m.isPinned() && !m.isRecalled()) count++;
-        }
-
-        final Message target = pinned;
+        final Message target = pinned.get(0);
+        int count = pinned.size();
+        boolean multiple = count > 1;
 
         binding.pinnedBar.setVisibility(View.VISIBLE);
-        binding.tvPinnedTitle.setText(count > 1
+        binding.tvPinnedTitle.setText(multiple
                 ? getString(R.string.pinned_message_title_count, count)
                 : getString(R.string.pinned_message_title));
-        binding.tvPinnedText.setText(ChatRepo.previewFor(this, target));
+        binding.tvPinnedText.setText(pinnedSenderName(target) + ": " + ChatRepo.previewFor(this, target));
+        binding.imgPinnedExpand.setVisibility(multiple ? View.VISIBLE : View.GONE);
+
+        binding.pinnedList.removeAllViews();
+        for (Message m : pinned) {
+            com.cocotalk.application.databinding.ItemPinnedMessageBinding row =
+                    com.cocotalk.application.databinding.ItemPinnedMessageBinding.inflate(
+                            getLayoutInflater(), binding.pinnedList, false);
+            row.tvPinnedSender.setText(pinnedSenderName(m));
+            row.tvPinnedPreview.setText(ChatRepo.previewFor(this, m));
+            row.getRoot().setOnClickListener(v -> {
+                setPinnedListExpanded(false);
+                scrollToMessage(m);
+            });
+            row.btnUnpinItem.setOnClickListener(v -> viewModel.setPinned(m, false));
+            binding.pinnedList.addView(row.getRoot());
+        }
+        if (!multiple) setPinnedListExpanded(false);
+        else setPinnedListExpanded(binding.pinnedList.getVisibility() == View.VISIBLE);
 
         binding.pinnedBar.setOnClickListener(v -> {
-            int pos = adapter.positionOf(target.getMessageId());
-            if (pos >= 0) {
-                layoutManager.scrollToPositionWithOffset(pos, binding.rvMessages.getHeight() / 3);
+            if (multiple) {
+                setPinnedListExpanded(binding.pinnedList.getVisibility() != View.VISIBLE);
+            } else {
+                scrollToMessage(target);
             }
         });
 
         binding.btnUnpin.setOnClickListener(v -> viewModel.setPinned(target, false));
     }
-
-    // ===================== STICKER =====================
 
     private void setupStickerPanel() {
 
@@ -775,13 +837,11 @@ public class ChatActivity extends AppCompatActivity {
             }
         });
 
-        // Bấm vào ô nhập để gõ chữ → đóng bảng sticker
         binding.edtMessage.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) hideStickerPanel();
         });
         binding.edtMessage.setOnClickListener(v -> hideStickerPanel());
 
-        // Nút Back: đóng bảng sticker trước khi thoát màn hình
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -807,8 +867,6 @@ public class ChatActivity extends AppCompatActivity {
         binding.edtMessage.clearFocus();
     }
 
-    // ===================== THANH TIÊU ĐỀ =====================
-
     private void setupHeader(
             @Nullable String name,
             @Nullable String avatarUrl) {
@@ -829,9 +887,6 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    // ===================== BIỆT DANH (CHAT 1-1) =====================
-
-    /** Chat 1-1: nút (i) mở tùy chọn cuộc trò chuyện (Biệt danh, Ẩn/Bỏ ẩn, Chặn, Xóa); tiêu đề mở Biệt danh. */
     private void setupDirectNicknames() {
 
         if (otherUid == null || otherUid.trim().isEmpty()) {
@@ -839,41 +894,194 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         binding.btnGroupInfo.setVisibility(View.VISIBLE);
-        binding.btnGroupInfo.setContentDescription(getString(R.string.chat_options_title));
+        binding.btnGroupInfo.setContentDescription(getString(R.string.cd_chat_info));
+        binding.btnGroupInfo.setOnClickListener(v -> openChatInfo());
 
-        binding.btnGroupInfo.setOnClickListener(v -> showDirectChatInfoDialog());
-        binding.tvTitle.setOnClickListener(v -> showDirectNicknames());
+        View.OnClickListener openProfile = v -> openOtherProfile();
+        binding.tvTitle.setOnClickListener(openProfile);
+        binding.tvStatus.setOnClickListener(openProfile);
+        binding.tvAvatarInitial.setOnClickListener(openProfile);
+        binding.imgAvatar.setOnClickListener(openProfile);
     }
 
-    private void showDirectChatInfoDialog() {
-        if (otherUid == null || currentMyUid == null || conversationId == null) {
-            showDirectNicknames();
+    private void openChatInfo() {
+        if (otherUid == null || conversationId == null) return;
+        chatInfoLauncher.launch(ChatInfoActivity.createIntent(this, conversationId, otherUid, title,
+                getIntent().getStringExtra(EXTRA_AVATAR_URL)));
+    }
+
+    private void openOtherProfile() {
+        if (otherUid == null || otherUid.trim().isEmpty()) return;
+        UserProfileActivity.start(this, otherUid, true);
+    }
+
+    @Nullable
+    private List<Message> displayedMessages;
+    private final List<String> searchMatches = new ArrayList<>();
+    private int searchIndex = -1;
+
+    private final ActivityResultLauncher<Intent> chatInfoLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        Intent data = result.getData();
+                        if (result.getResultCode() != RESULT_OK || data == null) return;
+                        String action = data.getStringExtra(ChatInfoActivity.EXTRA_RESULT_ACTION);
+                        if (ChatInfoActivity.ACTION_SEARCH.equals(action)) {
+                            openSearchBar();
+                        } else if (ChatInfoActivity.ACTION_DELETED.equals(action)) {
+                            finish();
+                        } else if (ConversationInfoUi.ACTION_JUMP.equals(action)) {
+                            int pos = adapter.positionOf(data.getStringExtra(ConversationInfoUi.EXTRA_MESSAGE_ID));
+                            if (pos >= 0) {
+                                binding.rvMessages.post(() -> layoutManager.scrollToPositionWithOffset(
+                                        pos, binding.rvMessages.getHeight() / 3));
+                            }
+                        }
+                    }
+            );
+
+    private final OnBackPressedCallback searchBackCallback = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            closeSearchBar();
+        }
+    };
+
+    private void setupSearchBar() {
+        binding.edtSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                runSearch(true);
+            }
+        });
+        binding.edtSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                hideSearchKeyboard();
+                return true;
+            }
+            return false;
+        });
+        binding.btnSearchPrev.setOnClickListener(v -> moveSearch(-1));
+        binding.btnSearchNext.setOnClickListener(v -> moveSearch(1));
+        binding.btnSearchClose.setOnClickListener(v -> closeSearchBar());
+        getOnBackPressedDispatcher().addCallback(this, searchBackCallback);
+    }
+
+    private void openSearchBar() {
+        hideStickerPanel();
+        binding.searchBar.setVisibility(View.VISIBLE);
+        searchBackCallback.setEnabled(true);
+        binding.edtSearch.requestFocus();
+        binding.edtSearch.post(() -> {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(binding.edtSearch, InputMethodManager.SHOW_IMPLICIT);
+        });
+        runSearch(true);
+    }
+
+    private void closeSearchBar() {
+        hideSearchKeyboard();
+        binding.searchBar.setVisibility(View.GONE);
+        searchBackCallback.setEnabled(false);
+        binding.edtSearch.setText("");
+        searchMatches.clear();
+        searchIndex = -1;
+    }
+
+    private void hideSearchKeyboard() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(binding.edtSearch.getWindowToken(), 0);
+        binding.edtSearch.clearFocus();
+    }
+
+    @NonNull
+    private static String normalizeForSearch(@Nullable String text) {
+        if (text == null) return "";
+        String s = java.text.Normalizer.normalize(text.trim(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .replace('đ', 'd').replace('Đ', 'D');
+        return s.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private void runSearch(boolean jumpToNewest) {
+        if (binding == null || binding.searchBar.getVisibility() != View.VISIBLE) return;
+        String query = normalizeForSearch(binding.edtSearch.getText() != null
+                ? binding.edtSearch.getText().toString() : "");
+        String previous = searchIndex >= 0 && searchIndex < searchMatches.size()
+                ? searchMatches.get(searchIndex) : null;
+        searchMatches.clear();
+        if (!query.isEmpty() && displayedMessages != null) {
+            for (Message m : displayedMessages) {
+                if (m == null || m.isRecalled() || m.getText() == null) continue;
+                String type = m.getType();
+                if (type != null && !Constants.MSG_TYPE_TEXT.equals(type)) continue;
+                if (normalizeForSearch(m.getText()).contains(query)) searchMatches.add(m.getMessageId());
+            }
+        }
+        if (searchMatches.isEmpty()) {
+            searchIndex = -1;
+            updateSearchCount(query.isEmpty());
             return;
         }
-        boolean isHidden = com.cocotalk.application.utils.ChatVisibilityHelper
-                .isHidden(this, currentMyUid, conversationId);
+        if (!jumpToNewest && previous != null && searchMatches.contains(previous)) {
+            searchIndex = searchMatches.indexOf(previous);
+            updateSearchCount(false);
+            return;
+        }
+        searchIndex = searchMatches.size() - 1;
+        updateSearchCount(false);
+        scrollToSearchMatch();
+    }
 
-        String[] items = new String[]{
-                getString(R.string.nickname_title),
-                getString(isHidden ? R.string.action_unhide_conversation : R.string.action_hide_conversation),
-                getString(iBlockedOther ? R.string.conversations_action_unblock : R.string.contacts_action_block),
-                getString(R.string.action_delete_conversation)
-        };
+    private void moveSearch(int delta) {
+        if (searchMatches.isEmpty()) return;
+        int next = searchIndex + delta;
+        if (next < 0 || next >= searchMatches.size()) return;
+        searchIndex = next;
+        hideSearchKeyboard();
+        updateSearchCount(false);
+        scrollToSearchMatch();
+    }
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.chat_options_title)
-                .setItems(items, (dialog, which) -> {
-                    if (which == 0) {
-                        showDirectNicknames();
-                    } else if (which == 1) {
-                        handleHideOrUnhideInChat(isHidden);
-                    } else if (which == 2) {
-                        handleBlockOrUnblockInChat();
-                    } else if (which == 3) {
-                        confirmDeleteConversationInChat();
-                    }
-                })
-                .show();
+    private void updateSearchCount(boolean emptyQuery) {
+        boolean has = !searchMatches.isEmpty();
+        if (emptyQuery) {
+            binding.tvSearchCount.setText("");
+        } else if (!has) {
+            binding.tvSearchCount.setText(R.string.chat_search_no_result);
+        } else {
+            binding.tvSearchCount.setText(getString(R.string.chat_search_count,
+                    searchIndex + 1, searchMatches.size()));
+        }
+        boolean canPrev = has && searchIndex > 0;
+        boolean canNext = has && searchIndex < searchMatches.size() - 1;
+        binding.btnSearchPrev.setEnabled(canPrev);
+        binding.btnSearchPrev.setAlpha(canPrev ? 1f : 0.35f);
+        binding.btnSearchNext.setEnabled(canNext);
+        binding.btnSearchNext.setAlpha(canNext ? 1f : 0.35f);
+    }
+
+    private void scrollToSearchMatch() {
+        if (searchIndex < 0 || searchIndex >= searchMatches.size()) return;
+        int pos = adapter.positionOf(searchMatches.get(searchIndex));
+        if (pos < 0) return;
+        layoutManager.scrollToPositionWithOffset(pos, binding.rvMessages.getHeight() / 3);
+        binding.rvMessages.postDelayed(() -> {
+            if (binding == null) return;
+            View row = layoutManager.findViewByPosition(pos);
+            if (row == null) return;
+            row.animate().cancel();
+            row.setAlpha(1f);
+            row.animate().alpha(0.3f).setDuration(160).withEndAction(() ->
+                    row.animate().alpha(1f).setDuration(260).start()).start();
+        }, 150);
     }
 
     private void handleHideOrUnhideInChat(boolean currentlyHidden) {
@@ -961,7 +1169,6 @@ public class ChatActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** Tiêu đề chat 1-1 = biệt danh của người kia nếu có, không thì tên thật. */
     private void refreshDirectTitle() {
 
         if (viewModel == null || viewModel.isGroup()) {
@@ -999,7 +1206,6 @@ public class ChatActivity extends AppCompatActivity {
         return nick != null && !nick.trim().isEmpty() ? nick : null;
     }
 
-    /** Hộp chọn: đặt biệt danh cho người kia hoặc cho chính mình. */
     private void showDirectNicknames() {
 
         String myUid = viewModel.getMyUid();
@@ -1049,15 +1255,12 @@ public class ChatActivity extends AppCompatActivity {
                 .show();
     }
 
-    // ===================== CHAT NHÓM =====================
-
-    /** Nhóm: tiêu đề = tên nhóm, dòng phụ = số thành viên, bấm tiêu đề / nút (i) → Thông tin nhóm. */
     private void setupGroup() {
 
         binding.btnGroupInfo.setVisibility(View.VISIBLE);
 
         View.OnClickListener openInfo = v ->
-                GroupInfoActivity.start(this, conversationId);
+                chatInfoLauncher.launch(GroupInfoActivity.createIntent(this, conversationId));
 
         binding.btnGroupInfo.setOnClickListener(openInfo);
         binding.tvTitle.setOnClickListener(openInfo);
@@ -1133,7 +1336,6 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    /** Nhóm: uid người đang nhập gần nhất (khác mình, chưa hết hạn), null nếu không có. */
     @Nullable
     private String typingUidInGroup() {
 
@@ -1160,13 +1362,11 @@ public class ChatActivity extends AppCompatActivity {
         return null;
     }
 
-    // ===================== ZEGO CLOUD CALL =====================
     private void setupZegoCallButtons(
             String otherUid,
             String otherName,
             String type) {
 
-        // Chỉ hỗ trợ cuộc gọi cá nhân 1-1
         if (!Constants.CONVERSATION_TYPE_DIRECT.equals(type)
                 || otherUid == null
                 || otherUid.trim().isEmpty()) {
@@ -1183,17 +1383,15 @@ public class ChatActivity extends AppCompatActivity {
                         ? otherUid
                         : otherName;
 
-        // Sử dụng Firebase UID làm Zego userID
         List<ZegoUIKitUser> invitees =
                 Collections.singletonList(
                         new ZegoUIKitUser(otherUid, displayName)
                 );
 
-        // ==================== GỌI THOẠI ====================
-
         binding.btnVoiceCall.setIsVideoCall(false);
 
         binding.btnVoiceCall.setInvitees(invitees);
+        binding.btnVoiceCall.setResourceID(Constants.ZEGO_PUSH_RESOURCE_ID);
 
         binding.btnVoiceCall.setOnClickListener(
                 (errorCode, errorMessage, errorInvitees) -> {
@@ -1226,11 +1424,10 @@ public class ChatActivity extends AppCompatActivity {
                 }
         );
 
-        // ==================== GỌI VIDEO ====================
-
         binding.btnVideoCall.setIsVideoCall(true);
 
         binding.btnVideoCall.setInvitees(invitees);
+        binding.btnVideoCall.setResourceID(Constants.ZEGO_PUSH_RESOURCE_ID);
 
         binding.btnVideoCall.setOnClickListener(
                 (errorCode, errorMessage, errorInvitees) -> {
@@ -1343,33 +1540,25 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
-    // ===================== DANH SÁCH TIN NHẮN =====================
-
     private void setupMessageList(@NonNull String myUid) {
 
         adapter = new MessageAdapter(myUid);
 
         layoutManager = new LinearLayoutManager(this);
 
-        // Tin mới nằm sát ô nhập
         layoutManager.setStackFromEnd(true);
 
         binding.rvMessages.setLayoutManager(layoutManager);
 
         binding.rvMessages.setAdapter(adapter);
 
-        // Nhấn giữ một tin → menu sao chép / ghim / thu hồi
         adapter.setOnMessageActionListener(this::showMessageActions);
     }
-
-    // ===================== Ô NHẬP TIN =====================
 
     private void setupInputBar() {
 
         updateSendButton(false);
 
-        // Bấm Enter là gửi
-        // Ô nhập vẫn tự xuống dòng khi tin dài
         binding.edtMessage.setRawInputType(
                 InputType.TYPE_CLASS_TEXT
                         | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -1441,8 +1630,6 @@ public class ChatActivity extends AppCompatActivity {
                             int before,
                             int count) {
 
-                        // Một số bàn phím gửi Enter
-                        // dưới dạng ký tự xuống dòng
                         enterTyped = count == 1
                                 && before == 0
                                 && start < s.length()
@@ -1487,8 +1674,6 @@ public class ChatActivity extends AppCompatActivity {
                 }
         );
 
-        // Ô trống → nút like
-        // Có chữ → nút gửi
         binding.btnSend.setOnClickListener(v -> {
 
             String text = binding.edtMessage.getText() != null
@@ -1510,7 +1695,6 @@ public class ChatActivity extends AppCompatActivity {
                 showAttachmentMenu()
         );
 
-        // Chọn ảnh từ thiết bị
         binding.btnImage.setOnClickListener(v ->
 
                 imagePicker.launch(
@@ -1551,14 +1735,10 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    /** Người 3 gọi hàm này sau khi upload xong để gửi tin media. */
     public ChatViewModel getChatViewModel() {
         return viewModel;
     }
 
-    // ===================== CLOUDINARY MEDIA =====================
-
-    // Hàm lấy tên file
     private String getFileName(@NonNull Uri uri) {
 
         String fileName = "unknown_file";
@@ -1572,8 +1752,6 @@ public class ChatActivity extends AppCompatActivity {
                         OpenableColumns.DISPLAY_NAME
                 );
 
-                // CHỈNH SỬA 1:
-                // Kiểm tra tên file không bị null
                 if (index >= 0 && !cursor.isNull(index)) {
 
                     fileName = cursor.getString(index);
@@ -1592,7 +1770,6 @@ public class ChatActivity extends AppCompatActivity {
         return fileName;
     }
 
-    // Hàm lấy dung lượng file
     private long getFileSize(@NonNull Uri uri) {
 
         long fileSize = 0;
@@ -1624,7 +1801,6 @@ public class ChatActivity extends AppCompatActivity {
         return fileSize;
     }
 
-    // Upload và gửi ảnh
     private void uploadImage(@NonNull Uri uri) {
 
         uploadMedia(
@@ -1634,7 +1810,6 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    // Upload và gửi video
     private void uploadVideo(@NonNull Uri uri) {
 
         uploadMedia(
@@ -1644,7 +1819,6 @@ public class ChatActivity extends AppCompatActivity {
         );
     }
 
-    // Upload và gửi file
     private void uploadFile(@NonNull Uri uri) {
 
         uploadMedia(
@@ -1659,7 +1833,9 @@ public class ChatActivity extends AppCompatActivity {
         String[] options = {
                 getString(R.string.attach_option_image),
                 getString(R.string.attach_option_video),
-                getString(R.string.attach_option_file)
+                getString(R.string.attach_option_file),
+                getString(R.string.attach_option_voice),
+                getString(R.string.attach_option_location)
         };
 
         new AlertDialog.Builder(this)
@@ -1684,6 +1860,14 @@ public class ChatActivity extends AppCompatActivity {
                             filePicker.launch(
                                     new String[]{"*/*"}
                             );
+                            break;
+
+                        case 3:
+                            requestVoiceRecording();
+                            break;
+
+                        case 4:
+                            requestShareLocation();
                             break;
                     }
                 })
@@ -1732,7 +1916,6 @@ public class ChatActivity extends AppCompatActivity {
 
         CloudinaryManager.init(getApplicationContext());
 
-        // Giữ quyền đọc file khi Cloudinary upload bất đồng bộ
         try {
             getContentResolver().takePersistableUriPermission(
                     uri,
@@ -1762,7 +1945,6 @@ public class ChatActivity extends AppCompatActivity {
                 Toast.LENGTH_SHORT
         ).show();
 
-        // Không cho chọn thêm media khi đang upload
         binding.btnImage.setEnabled(false);
         binding.btnAttach.setEnabled(false);
 
@@ -1802,7 +1984,6 @@ public class ChatActivity extends AppCompatActivity {
                                 return;
                             }
 
-                            // Tạo dữ liệu đính kèm
                             Attachment attachment = new Attachment(
                                     url,
                                     fileName,
@@ -1812,7 +1993,6 @@ public class ChatActivity extends AppCompatActivity {
 
                             attachment.setDuration(duration);
 
-                            // Tạo tin nhắn
                             Message message = new Message();
 
                             message.setType(messageType);
@@ -1822,7 +2002,6 @@ public class ChatActivity extends AppCompatActivity {
                                     attachment
                             );
 
-                            // Gửi tin nhắn lên Firestore
                             viewModel.sendMessage(
                                     message,
                                     ChatRepo.previewFor(
@@ -1864,6 +2043,332 @@ public class ChatActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private static final long VOICE_MAX_MS = 5 * 60 * 1000L;
+
+    @Nullable
+    private android.media.MediaRecorder voiceRecorder;
+    @Nullable
+    private java.io.File voiceFile;
+    private long voiceStartedAt;
+    @Nullable
+    private AlertDialog voiceDialog;
+    private final android.os.Handler voiceHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private final ActivityResultLauncher<String> audioPermissionLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        if (granted) {
+                            startVoiceRecording();
+                        } else {
+                            Toast.makeText(this, R.string.voice_permission_denied, Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
+
+    private void requestVoiceRecording() {
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startVoiceRecording();
+        } else {
+            audioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void startVoiceRecording() {
+        if (voiceRecorder != null) return;
+        try {
+            voiceFile = java.io.File.createTempFile("voice_", ".m4a", getCacheDir());
+            android.media.MediaRecorder recorder =
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                            ? new android.media.MediaRecorder(this)
+                            : new android.media.MediaRecorder();
+            recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioEncodingBitRate(64000);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setMaxDuration((int) VOICE_MAX_MS);
+            recorder.setOutputFile(voiceFile.getAbsolutePath());
+            recorder.setOnInfoListener((mr, what, extra) -> {
+                if (what == android.media.MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
+                    finishVoiceRecording(true);
+                }
+            });
+            recorder.prepare();
+            recorder.start();
+            voiceRecorder = recorder;
+            voiceStartedAt = android.os.SystemClock.elapsedRealtime();
+        } catch (Exception e) {
+            Log.e("VoiceMessage", "Cannot start recording", e);
+            releaseVoiceRecorder();
+            deleteVoiceFile();
+            Toast.makeText(this, R.string.voice_record_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        voiceDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.voice_recording_title)
+                .setMessage(getString(R.string.voice_recording_time, "00:00"))
+                .setCancelable(false)
+                .setPositiveButton(R.string.voice_send, (d, w) -> finishVoiceRecording(true))
+                .setNegativeButton(R.string.btn_cancel, (d, w) -> finishVoiceRecording(false))
+                .show();
+        voiceHandler.post(voiceTicker);
+    }
+
+    private final Runnable voiceTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (voiceRecorder == null || voiceDialog == null) return;
+            long elapsed = android.os.SystemClock.elapsedRealtime() - voiceStartedAt;
+            voiceDialog.setMessage(getString(R.string.voice_recording_time,
+                    com.cocotalk.application.utils.MediaFileUtils.formatDuration(elapsed)));
+            voiceHandler.postDelayed(this, 500);
+        }
+    };
+
+    private void finishVoiceRecording(boolean send) {
+        voiceHandler.removeCallbacks(voiceTicker);
+        if (voiceDialog != null) {
+            if (voiceDialog.isShowing()) voiceDialog.dismiss();
+            voiceDialog = null;
+        }
+        if (voiceRecorder == null) return;
+        long duration = android.os.SystemClock.elapsedRealtime() - voiceStartedAt;
+        boolean ok = true;
+        try {
+            voiceRecorder.stop();
+        } catch (RuntimeException e) {
+            ok = false;
+        }
+        releaseVoiceRecorder();
+
+        java.io.File file = voiceFile;
+        voiceFile = null;
+        if (!send || file == null) {
+            if (file != null) file.delete();
+            return;
+        }
+        if (!ok || duration < 1000) {
+            file.delete();
+            Toast.makeText(this, R.string.voice_too_short, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        uploadVoice(file, duration);
+    }
+
+    private void releaseVoiceRecorder() {
+        if (voiceRecorder != null) {
+            try {
+                voiceRecorder.release();
+            } catch (Exception ignored) {
+            }
+            voiceRecorder = null;
+        }
+    }
+
+    private void deleteVoiceFile() {
+        if (voiceFile != null) {
+            voiceFile.delete();
+            voiceFile = null;
+        }
+    }
+
+    private void uploadVoice(@NonNull java.io.File file, long duration) {
+        CloudinaryManager.init(getApplicationContext());
+        Toast.makeText(this, R.string.voice_sending, Toast.LENGTH_SHORT).show();
+        final long size = file.length();
+        CloudinaryManager.upload(Uri.fromFile(file), "video", new CloudinaryManager.UploadListener() {
+            @Override
+            public void onSuccess(String url) {
+                runOnUiThread(() -> {
+                    file.delete();
+                    if (isDestroyed() || isFinishing() || viewModel == null) return;
+                    if (url == null || url.trim().isEmpty()) {
+                        Toast.makeText(ChatActivity.this, R.string.upload_no_url, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Attachment attachment = new Attachment(url, file.getName(), "audio/mp4", size);
+                    attachment.setDuration(duration);
+                    Message message = new Message();
+                    message.setType(Constants.MSG_TYPE_AUDIO);
+                    message.setText("");
+                    message.getAttachments().add(attachment);
+                    viewModel.sendMessage(message, ChatRepo.previewFor(ChatActivity.this, message));
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> {
+                    file.delete();
+                    if (isDestroyed() || isFinishing()) return;
+                    Toast.makeText(ChatActivity.this,
+                            getString(R.string.upload_failed, error), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private static final long LOCATION_MAX_AGE_MS = 2 * 60 * 1000L;
+    private static final long LOCATION_TIMEOUT_MS = 15_000L;
+    private boolean locatingInProgress;
+
+    private final ActivityResultLauncher<String[]> locationPermissionLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestMultiplePermissions(),
+                    result -> {
+                        if (hasLocationPermission()) {
+                            shareLocation();
+                        } else {
+                            Toast.makeText(this, R.string.location_permission_denied, Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
+
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestShareLocation() {
+        if (hasLocationPermission()) {
+            shareLocation();
+        } else {
+            locationPermissionLauncher.launch(new String[]{
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    @SuppressWarnings("deprecation")
+    private void shareLocation() {
+        if (locatingInProgress || !hasLocationPermission()) return;
+        android.location.LocationManager lm =
+                (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) {
+            Toast.makeText(this, R.string.location_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String provider = null;
+        if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
+            provider = android.location.LocationManager.GPS_PROVIDER;
+        } else if (lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)) {
+            provider = android.location.LocationManager.NETWORK_PROVIDER;
+        }
+        if (provider == null) {
+            new MaterialAlertDialogBuilder(this)
+                    .setMessage(R.string.location_disabled)
+                    .setPositiveButton(R.string.location_open_settings, (d, w) -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                        } catch (Exception ignored) {
+                        }
+                    })
+                    .setNegativeButton(R.string.btn_cancel, null)
+                    .show();
+            return;
+        }
+
+        android.location.Location best = null;
+        for (String p : lm.getProviders(true)) {
+            try {
+                android.location.Location l = lm.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            } catch (SecurityException ignored) {
+            }
+        }
+        if (best != null && System.currentTimeMillis() - best.getTime() < LOCATION_MAX_AGE_MS) {
+            confirmSendLocation(best);
+            return;
+        }
+
+        locatingInProgress = true;
+        Toast.makeText(this, R.string.location_finding, Toast.LENGTH_SHORT).show();
+        final android.location.Location fallback = best;
+        final boolean[] done = {false};
+        final android.location.LocationListener[] legacy = {null};
+
+        Runnable timeout = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            locatingInProgress = false;
+            if (legacy[0] != null) lm.removeUpdates(legacy[0]);
+            if (isDestroyed() || isFinishing()) return;
+            if (fallback != null) {
+                confirmSendLocation(fallback);
+            } else {
+                Toast.makeText(this, R.string.location_failed, Toast.LENGTH_LONG).show();
+            }
+        };
+        voiceHandler.postDelayed(timeout, LOCATION_TIMEOUT_MS);
+
+        java.util.function.Consumer<android.location.Location> onLocation = location -> {
+            if (done[0]) return;
+            done[0] = true;
+            locatingInProgress = false;
+            voiceHandler.removeCallbacks(timeout);
+            if (isDestroyed() || isFinishing()) return;
+            android.location.Location use = location != null ? location : fallback;
+            if (use != null) {
+                confirmSendLocation(use);
+            } else {
+                Toast.makeText(this, R.string.location_failed, Toast.LENGTH_LONG).show();
+            }
+        };
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            lm.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(this), onLocation::accept);
+        } else {
+            legacy[0] = new android.location.LocationListener() {
+                @Override
+                public void onLocationChanged(@NonNull android.location.Location location) {
+                    lm.removeUpdates(this);
+                    onLocation.accept(location);
+                }
+
+                @Override
+                public void onStatusChanged(String p, int status, Bundle extras) { }
+
+                @Override
+                public void onProviderEnabled(@NonNull String p) { }
+
+                @Override
+                public void onProviderDisabled(@NonNull String p) { }
+            };
+            lm.requestSingleUpdate(provider, legacy[0], android.os.Looper.getMainLooper());
+        }
+    }
+
+    private void confirmSendLocation(@NonNull android.location.Location location) {
+        double lat = location.getLatitude();
+        double lng = location.getLongitude();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.location_send_title)
+                .setMessage(String.format(java.util.Locale.US, "%.5f, %.5f", lat, lng))
+                .setPositiveButton(R.string.location_send, (d, w) -> {
+                    if (viewModel == null) return;
+                    Message message = new Message();
+                    message.setType(Constants.MSG_TYPE_LOCATION);
+                    message.setText("");
+                    message.setLatitude(lat);
+                    message.setLongitude(lng);
+                    viewModel.sendMessage(message, ChatRepo.previewFor(this, message));
+                })
+                .setNeutralButton(R.string.location_open_map, (d, w) ->
+                        MessageAdapter.openMap(this, lat, lng))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
     }
 
     private void releaseMediaPermission(Uri uri) {

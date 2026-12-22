@@ -26,10 +26,6 @@ import com.cocotalk.application.utils.LocaleHelper;
 import com.cocotalk.application.utils.PhoneUtils;
 import com.google.firebase.auth.FirebaseUser;
 
-/**
- * Màn hình Chỉnh sửa hồ sơ & Đổi ảnh đại diện (Người 1 – tuần 3).
- * Giữ dữ liệu qua ProfileViewModel và savedInstanceState để xoay màn hình không mất dữ liệu.
- */
 public class EditProfileActivity extends AppCompatActivity {
 
     private static final String STATE_PENDING_AVATAR_URI = "state_pending_avatar_uri";

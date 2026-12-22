@@ -23,10 +23,6 @@ import com.cocotalk.application.utils.ChatVisibilityHelper;
 import com.cocotalk.application.utils.LocaleHelper;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-/**
- * Màn hình Khóa ứng dụng bằng mã PIN 4 chữ số (Người 1 – Tuần 5, Mức 3).
- * Hỗ trợ 4 chế độ: Mở khóa (UNLOCK), Thiết lập mới (SETUP), Đổi mã PIN (CHANGE), Tắt khóa (DISABLE).
- */
 public class PinLockActivity extends AppCompatActivity {
 
     public static final String EXTRA_MODE = "extra_pin_mode";
@@ -125,7 +121,6 @@ public class PinLockActivity extends AppCompatActivity {
             @Override
             public void handleOnBackPressed() {
                 if (mode == MODE_UNLOCK) {
-                    // Không cho bấm Back để vượt qua màn hình khóa -> thu nhỏ ứng dụng
                     moveTaskToBack(true);
                 } else {
                     finish();
@@ -230,7 +225,6 @@ public class PinLockActivity extends AppCompatActivity {
             return;
         }
 
-        // MODE_SETUP hoặc MODE_CHANGE
         if (step == STEP_VERIFY_CURRENT) {
             if (AppLockHelper.verifyPin(this, pin)) {
                 step = STEP_ENTER_NEW;
@@ -296,7 +290,6 @@ public class PinLockActivity extends AppCompatActivity {
                 binding.tvPinSubtitle.setText(R.string.pin_confirm_subtitle);
             }
         } else {
-            // MODE_SETUP
             binding.toolbar.setTitle(R.string.pin_setup_title);
             if (step == STEP_ENTER_NEW) {
                 binding.tvPinTitle.setText(R.string.pin_enter_title);

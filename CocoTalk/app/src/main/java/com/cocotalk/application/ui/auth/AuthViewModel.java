@@ -82,7 +82,6 @@ public class AuthViewModel extends ViewModel {
         passwordSameAsOld.setValue(false);
     }
 
-    // Đăng nhập bằng SĐT + Mật khẩu.
     public void loginWithPassword(@NonNull String normalizedPhone, @NonNull String password) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -97,7 +96,6 @@ public class AuthViewModel extends ViewModel {
 
             @Override
             public void onError(String message) {
-                // Phân biệt SĐT chưa đăng ký vs sai mật khẩu
                 userRepo.isPhoneIndexed(normalizedPhone, indexed -> {
                     if (indexed) {
                         isLoading.postValue(false);
@@ -132,7 +130,6 @@ public class AuthViewModel extends ViewModel {
         }
     }
 
-    // Gửi mã OTP cho luồng Đăng ký hoặc Quên mật khẩu.
     public void sendOtp(@NonNull String normalizedPhone, @NonNull Activity activity, boolean isResend) {
         sendOtp(normalizedPhone, activity, isResend, OtpActivity.FLOW_REGISTER);
     }
@@ -145,7 +142,6 @@ public class AuthViewModel extends ViewModel {
         this.activeFlowMode = flowMode;
         cancelOtpTimeout();
 
-        // Nếu đổi sang số điện thoại khác thì xóa token gửi lại của số cũ
         if (!normalizedPhone.equals(lastOtpPhone)) {
             sharedResendToken = null;
         }
@@ -154,7 +150,6 @@ public class AuthViewModel extends ViewModel {
         isLoading.setValue(true);
         errorMessage.setValue(null);
 
-        // Chống treo vòng xoay vô hạn nếu Firebase/reCAPTCHA không phản hồi
         otpTimeoutRunnable = () -> {
             if (seq == otpRequestSeq && Boolean.TRUE.equals(isLoading.getValue())) {
                 otpRequestSeq++;
@@ -193,7 +188,6 @@ public class AuthViewModel extends ViewModel {
 
                     @Override
                     public void onCodeAutoRetrievalTimeOut(@NonNull String verificationId) {
-                        // Không cần khóa UI khi hết thời gian tự đọc SMS
                     }
                 };
 
@@ -208,7 +202,6 @@ public class AuthViewModel extends ViewModel {
         cancelOtpTimeout();
     }
 
-    // Kiểm tra trước khi gửi OTP ở luồng Quên mật khẩu: nếu SĐT chưa đăng ký thì báo ngay KHÔNG gửi OTP.
     public void sendOtpForForgotPassword(@NonNull String normalizedPhone, @NonNull Activity activity) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -230,7 +223,6 @@ public class AuthViewModel extends ViewModel {
         });
     }
 
-    // Kiểm tra trước khi gửi OTP ở luồng Đăng ký: nếu SĐT đã đăng ký thì báo ngay KHÔNG gửi OTP.
     public void sendOtpForRegister(@NonNull String normalizedPhone, @NonNull Activity activity) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -292,7 +284,6 @@ public class AuthViewModel extends ViewModel {
                         boolean accountAlreadyExists = hasPassword || hasProfile;
 
                         if (OtpActivity.FLOW_REGISTER.equals(flowMode) && accountAlreadyExists) {
-                            // SĐT đã có tài khoản -> đăng xuất ngay, KHÔNG cho đăng ký đè / nhảy vào acc cũ
                             authRepo.signOut();
                             isLoading.postValue(false);
                             phoneAlreadyRegistered.postValue(true);
@@ -300,7 +291,6 @@ public class AuthViewModel extends ViewModel {
                         }
 
                         if (OtpActivity.FLOW_FORGOT_PASSWORD.equals(flowMode) && !accountAlreadyExists) {
-                            // Quên mật khẩu nhưng SĐT chưa từng đăng ký
                             authRepo.signOut();
                             isLoading.postValue(false);
                             phoneNotRegistered.postValue(true);
@@ -333,7 +323,6 @@ public class AuthViewModel extends ViewModel {
         });
     }
 
-    // Quên mật khẩu: kiểm tra không cho đặt lại đúng mật khẩu cũ trước khi cập nhật
     public void resetPasswordAfterOtp(@NonNull String normalizedPhone, @NonNull String newPassword) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -347,20 +336,17 @@ public class AuthViewModel extends ViewModel {
         authRepo.reauthenticateWithPhonePassword(normalizedPhone, newPassword, new AuthRepo.CompleteCallback() {
             @Override
             public void onSuccess() {
-                // Xác thực thành công bằng mật khẩu vừa nhập => trùng mật khẩu cũ -> chặn lại
                 isLoading.postValue(false);
                 passwordSameAsOld.postValue(true);
             }
 
             @Override
             public void onError(String message) {
-                // Không trùng mật khẩu cũ -> tiến hành đặt mật khẩu mới
                 setOrUpdatePassword(normalizedPhone, newPassword);
             }
         });
     }
 
-    // Đổi mật khẩu từ Cài đặt: cập nhật mật khẩu mới rồi báo thành công để đăng xuất bắt buộc đăng nhập lại
     public void changePasswordInSettings(@NonNull String normalizedPhone, @NonNull String newPassword) {
         isLoading.setValue(true);
         errorMessage.setValue(null);
@@ -381,7 +367,6 @@ public class AuthViewModel extends ViewModel {
         });
     }
 
-    // Lưu mật khẩu mới sau khi xác thực OTP thành công
     public void setOrUpdatePassword(@NonNull String normalizedPhone, @NonNull String newPassword) {
         isLoading.setValue(true);
         errorMessage.setValue(null);

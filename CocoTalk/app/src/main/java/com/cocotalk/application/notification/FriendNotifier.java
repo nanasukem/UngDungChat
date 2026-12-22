@@ -39,12 +39,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Thông báo kết bạn realtime:
- * - Người gửi lời mời kết bạn: khi đối phương bấm "Chấp nhận", nhận thông báo
- *   "<Tên> đã chấp nhận lời mời kết bạn của bạn".
- * - Người đồng ý kết bạn: nhận thông báo "Bạn và <Tên> đã trở thành bạn bè".
- */
 public final class FriendNotifier {
 
     private static final String PREF_NOTIFIED_REQ_PREFIX = "notified_friend_reqs_";
@@ -87,7 +81,6 @@ public final class FriendNotifier {
                 .addSnapshotListener((snapshots, error) -> {
                     if (error != null || snapshots == null) return;
 
-                    // Đếm tổng lời mời kết bạn đang chờ để gắn badge đỏ lên tab Danh bạ
                     int incomingCount = 0;
                     for (DocumentSnapshot doc : snapshots.getDocuments()) {
                         String st = doc.getString("status");
@@ -114,7 +107,6 @@ public final class FriendNotifier {
 
                         if (doc.getMetadata().hasPendingWrites()) continue;
 
-                        // Thông báo cho NGƯỜI NHẬN khi có lời mời kết bạn mới (kể cả vừa đăng nhập lại)
                         if (Constants.FRIEND_STATUS_PENDING.equals(newStatus)
                                 && senderUid != null
                                 && !uid.equals(senderUid)) {
@@ -126,7 +118,6 @@ public final class FriendNotifier {
 
                         if (!initialLoaded) continue;
 
-                        // Thông báo cho NGƯỜI GỬI lời mời khi trạng thái vừa chuyển sang accepted
                         if (Constants.FRIEND_STATUS_ACCEPTED.equals(newStatus)
                                 && !Constants.FRIEND_STATUS_ACCEPTED.equals(prevStatus)
                                 && uid.equals(senderUid)) {
@@ -245,7 +236,6 @@ public final class FriendNotifier {
         });
     }
 
-    /** Thông báo cho người vừa bấm đồng ý kết bạn: "Bạn và ... đã trở thành bạn bè". */
     public static void showBecameFriends(@NonNull Context context,
                                          @NonNull String currentUid,
                                          @NonNull String friendUid,

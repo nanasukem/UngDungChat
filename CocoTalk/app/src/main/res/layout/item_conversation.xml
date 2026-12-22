@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Một dòng trong danh sách chat: avatar, tên, tin cuối, giờ, số tin chưa đọc -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,10 +6,10 @@
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:minHeight="76dp"
-    android:paddingHorizontal="16dp"
+    android:paddingStart="16dp"
+    android:paddingEnd="4dp"
     android:paddingVertical="12dp">
 
-    <!-- Avatar: chữ cái đầu tên (mặc định) hoặc ảnh thật (imgAvatar) -->
     <FrameLayout
         android:id="@+id/avatarContainer"
         android:layout_width="52dp"
@@ -71,7 +70,6 @@
         app:layout_constraintTop_toBottomOf="@id/tvName"
         tools:text="[Hình ảnh]" />
 
-    <!-- Thẻ phân loại (VD "HỌC"): chữ và nền nhạt theo màu thẻ; ẩn khi chưa gắn thẻ -->
     <TextView
         android:id="@+id/tvLabel"
         android:layout_width="wrap_content"
@@ -92,7 +90,6 @@
         tools:text="HỌC"
         tools:visibility="visible" />
 
-    <!-- Biểu tượng ghim: cuộc trò chuyện mình đã ghim lên đầu danh sách -->
     <ImageView
         android:id="@+id/ivPinned"
         android:layout_width="14dp"
@@ -114,10 +111,9 @@
         android:textAppearance="?attr/textAppearanceLabelMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
         app:layout_constraintBaseline_toBaselineOf="@id/tvName"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btnMore"
         tools:text="13:05" />
 
-    <!-- Số tin chưa đọc; ẩn (gone) khi = 0 -->
     <TextView
         android:id="@+id/tvUnread"
         android:layout_width="wrap_content"
@@ -134,4 +130,16 @@
         app:layout_constraintTop_toTopOf="@id/tvLastMessage"
         tools:text="1" />
 
+    <ImageButton
+        android:id="@+id/btnMore"
+        android:layout_width="32dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/cd_conversation_more"
+        android:src="@drawable/ic_more_horiz"
+        app:layout_constraintBottom_toBottomOf="@id/tvName"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/tvName"
+        app:tint="?attr/colorOnSurfaceVariant" />
 </androidx.constraintlayout.widget.ConstraintLayout>
